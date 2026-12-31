@@ -1,6 +1,6 @@
 """Rising Sans, the RisingHQ typeface."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 from fonts.geometry import Point
@@ -98,13 +98,10 @@ def _finish(drawing: Drawing, recipe: Recipe) -> Drawing:
     )
 
 
-def drawings(weight: float, recipe: Recipe) -> dict[str, Drawing]:
-    """Every glyph at one weight, before it is spaced."""
-    style = Style(weight, recipe)
-    return {name: _finish(draw(style), recipe) for name, draw in GLYPHS.items()}
+type Glyphs = Mapping[str, Callable[[Style], Drawing]]
 
 
-def _master(name: str, location: Location, recipe: Recipe) -> Master:
+def _master(name: str, location: Location, recipe: Recipe, glyphs: Glyphs = GLYPHS) -> Master:
     style = Style(location["wght"], recipe)
     return Master(
         name=name,
@@ -115,7 +112,7 @@ def _master(name: str, location: Location, recipe: Recipe) -> Master:
             depth=style.at(76, 62),
             least_bearing=max(0, style.at(16, 8) + recipe.spacing),
         ),
-        glyphs=drawings(location["wght"], recipe),
+        glyphs={glyph: _finish(draw(style), recipe) for glyph, draw in glyphs.items()},
     )
 
 
@@ -138,10 +135,26 @@ CUSTOM_FAMILY = "Rising Sans Custom"
 def rising_sans(changes: Mapping[str, float] | None = None) -> Typeface:
     """Rising Sans, or a custom cut when `changes` adds to values of its recipe."""
     changes = changes or {}
-    text, display = TEXT.changed(changes), DISPLAY.changed(changes)
+    return family(
+        CUSTOM_FAMILY if changes else "Rising Sans",
+        VERSION,
+        text=TEXT.changed(changes),
+        display=DISPLAY.changed(changes),
+    )
+
+
+def family(
+    name: str,
+    version: str,
+    text: Recipe,
+    display: Recipe,
+    own_glyphs: Glyphs | None = None,
+) -> Typeface:
+    """A typeface on this skeleton, with `own_glyphs` in place of Rising Sans's drawings."""
+    glyphs = {**GLYPHS, **(own_glyphs or {})}
     return Typeface(
-        family=CUSTOM_FAMILY if changes else "Rising Sans",
-        version=VERSION,
+        family=name,
+        version=version,
         units_per_em=1000,
         axes=[
             Axis("wght", "Weight", LIGHT, REGULAR, BLACK, NAMED_WEIGHTS),
@@ -151,15 +164,15 @@ def rising_sans(changes: Mapping[str, float] | None = None) -> Typeface:
                 TEXT_SIZE,
                 TEXT_SIZE,
                 DISPLAY_SIZE,
-                {"Text": TEXT_SIZE, "Display": DISPLAY_SIZE},
+                {"Text": TEXT_SIZE, "Large": DISPLAY_SIZE},
             ),
         ],
         masters=[
-            _master(f"{cut}{name}", {"wght": weight, "opsz": size}, recipe)
+            _master(f"{cut}{style}", {"wght": weight, "opsz": size}, recipe, glyphs)
             for cut, size, recipe in (("", TEXT_SIZE, text), ("Display ", DISPLAY_SIZE, display))
-            for name, weight in WEIGHTS.items()
+            for style, weight in WEIGHTS.items()
         ],
-        instances={name: {"wght": weight} for name, weight in NAMED_WEIGHTS.items()},
+        instances={style: {"wght": weight} for style, weight in NAMED_WEIGHTS.items()},
         characters=CHARACTERS,
         kerning=KERNING,
         features=FEATURES,

@@ -12,9 +12,9 @@ Browsers blend them by size, through the `opsz` axis.
 
 Try it, tune it and download it at [fonts.rising.sh](https://fonts.rising.sh).
 
-The second is **Rising Display**, a condensed face from Bold 700 to Black 900 for
-titles of 28 px and above. Its lowercase stems end in a steep rising cut. It is
-version 0.1.
+The second is **Rising Display**, the neo-grotesque of the RisingHQ sites and their
+documentation. It has the same weights, sizes and characters. Its stems are
+level, its curves end level and its dots are square. It is version 0.2.
 
 ## Start
 
@@ -44,6 +44,10 @@ tests, which include every font check.
 
 Before a release, also run `uvx fontbakery check-universal build/RisingSans.ttf`.
 FontBakery knows the defects that apps and foundries have met in other fonts.
+
+The social cards of the sites need one file per weight, because their renderer
+cannot vary a font. Cut one with
+`uv run fonttools varLib.instancer build/RisingDisplay.ttf wght=500 opsz=40 -o OUT.ttf`.
 
 ## Change a glyph
 

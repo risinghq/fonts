@@ -25,9 +25,16 @@ Add the typeface to `TYPEFACES` in `cli.py`, and every command takes it with
 `--typeface`. After each step run `fonts proof --since` and look at the text, not
 at single letters.
 
-A new typeface can borrow the glyphs it has not drawn. Rising Display takes its
-marks and punctuation from Rising Sans, narrowed and set to its own stems, so it
-covers Spanish from the first build.
+Before step 1, settle what the typeface is for. The first Rising Display was a
+condensed title face. It was dropped after it was finished, because the RisingHQ
+sites are mostly documentation and had no use for it.
+
+A new typeface need not draw every glyph. `rising_sans.family()` takes a recipe
+and the glyphs that differ, and draws the rest from Rising Sans with that recipe.
+Rising Display is made this way, so it covered Spanish from the first build. An
+existing font can set the practical targets, such as text length and stem
+thickness. Rising Display took those from the font it replaced, measured from the
+outside, and none of its outlines.
 
 When a shape cannot be drawn, find a font that has it and recreate that glyph.
 The fit then says whether the tool lacks something or the numbers were wrong.

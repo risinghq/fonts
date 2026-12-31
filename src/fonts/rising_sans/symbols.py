@@ -1,6 +1,7 @@
 """Punctuation, currency, mathematics and arrows."""
 
 import math
+from collections.abc import Callable, Sequence
 
 from fonts.geometry import (
     EAST,
@@ -42,18 +43,30 @@ FENCE_TOP, FENCE_BOTTOM = ASCENDER + 10, -120
 
 
 def dot(style: Style, x: float, bottom: float) -> Contour:
-    """A round dot whose left edge is at `x`."""
+    """A dot whose left edge is at `x`."""
     size = dot_size(style)
-    return ellipse(x, bottom, x + size, bottom + size, 0.5523)
+    return style.dot(x, bottom, x + size, bottom + size)
 
 
 def dot_size(style: Style) -> float:
+    if style.recipe.square_dots:
+        return style.stem * style.at(1.22, 1.06)
     return style.stem * style.at(1.3, 1.14)
 
 
 def tail(style: Style, x: float, bottom: float) -> Contour:
     """The slanted mark of a comma, `bottom` being where its dot would sit."""
     size = dot_size(style)
+    if style.recipe.square_dots:
+        return polygon(
+            (x, bottom),
+            (x + size * 0.46, bottom),
+            (x + size * 0.1, bottom - size * 0.95),
+            (x + size * 0.52, bottom - size * 0.95),
+            (x + size, bottom + size * 0.12),
+            (x + size, bottom + size),
+            (x, bottom + size),
+        )
     return polygon(
         (x - size * 0.12, bottom - size * 1.05),
         (x + size * 0.42, bottom - size * 1.05),
@@ -646,33 +659,34 @@ def draw_at(style: Style) -> Drawing:
     )
 
 
+def struck(
+    style: Style, letter: Sequence[Contour], middle: float, height: float, thickness: float
+) -> Drawing:
+    """A currency sign: a letter `height` tall with a short bar above and below it."""
+    left, right = middle - thickness / 2, middle + thickness / 2
+    overlap = height * 0.057
+    return tabular(
+        style,
+        [
+            *letter,
+            bar(left, height - overlap, right, height + 96),
+            bar(left, -96, right, overlap),
+        ],
+    )
+
+
 @glyph("dollar", "$")
 def draw_dollar(style: Style) -> Drawing:
     letter = draw_capital_s(style)
     middle = style.at(504, 604) / 2
-    half = style.cap_hair * 0.42
-    return tabular(
-        style,
-        [
-            *letter.contours,
-            bar(middle - half, CAP_HEIGHT - 40, middle + half, CAP_HEIGHT + 96),
-            bar(middle - half, -96, middle + half, 40),
-        ],
-    )
+    return struck(style, letter.contours, middle, CAP_HEIGHT, style.cap_hair * 0.84)
 
 
 @glyph("cent", "¢")
 def draw_cent(style: Style) -> Drawing:
     width = style.at(424, 488)
-    middle, half = width * 0.53, style.hair * 0.45
-    return tabular(
-        style,
-        [
-            *open_bowl(style, width),
-            bar(middle - half, style.x_height - 30, middle + half, style.x_height + 96),
-            bar(middle - half, -96, middle + half, 30),
-        ],
-    )
+    letter = open_bowl(style, width)
+    return struck(style, letter, width * 0.53, style.x_height, style.hair * 0.9)
 
 
 @glyph("sterling", "£")
@@ -715,12 +729,17 @@ def draw_yen(style: Style) -> Drawing:
 
 @glyph("Euro", "€")
 def draw_euro(style: Style) -> Drawing:
+    return euro(style, draw_capital_c)
+
+
+def euro(style: Style, draw_c: Callable[[Style], Drawing]) -> Drawing:
+    """A narrowed C with two bars."""
     scale = style.at(0.78, 0.8)
     offset = style.at(62, 54)
     hair = style.cap_hair * 0.76
     bowl = [
         contour.map(lambda point: (offset + point[0] * scale, point[1]))
-        for contour in draw_capital_c(style.heavier(1.15, limit=850)).contours
+        for contour in draw_c(style.heavier(1.15, limit=850)).contours
     ]
     end = style.at(390, 440)
     return tabular(
@@ -764,17 +783,17 @@ def draw_degree(style: Style) -> Drawing:
 SMALL_LETTER = 0.62
 
 
-def ordinal(style: Style, contours: list[Contour], width: float) -> Drawing:
+def ordinal(style: Style, contours: Sequence[Contour], width: float) -> Drawing:
     small = [
         contour.map(lambda point: (point[0] * SMALL_LETTER, point[1] * SMALL_LETTER))
         for contour in contours
     ]
     lift = CAP_HEIGHT - style.x_height * SMALL_LETTER
-    underline = CAP_HEIGHT * 0.4
+    underline_top = lift - 46
     return Drawing(
         [
             *place(small, 0, lift),
-            bar(0, underline, width * SMALL_LETTER, underline + style.hair * 0.8),
+            bar(0, underline_top - style.hair * 0.8, width * SMALL_LETTER, underline_top),
         ]
     )
 
@@ -791,7 +810,7 @@ def draw_masculine_ordinal(style: Style) -> Drawing:
     return ordinal(style, list(draw_lowercase_o(bold).contours), bold.at(476, 556))
 
 
-def circled(style: Style, letter: list[Contour], width: float) -> Drawing:
+def circled(style: Style, letter: Sequence[Contour], width: float) -> Drawing:
     size = CAP_HEIGHT + 2 * OVERSHOOT
     scale = 0.52
     side = style.at(48, 66)

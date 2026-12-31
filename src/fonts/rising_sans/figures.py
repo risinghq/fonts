@@ -1,5 +1,7 @@
 """Figures, all of one advance so columns of numbers line up."""
 
+from collections.abc import Sequence
+
 from fonts.geometry import (
     EAST,
     SOUTH,
@@ -28,7 +30,7 @@ BOTTOM = -OVERSHOOT
 
 
 def advance(style: Style) -> float:
-    return style.at(584, 660)
+    return style.at(584, 660) + style.recipe.figure_space
 
 
 def tabular(style: Style, contours: list[Contour]) -> Drawing:
@@ -223,7 +225,7 @@ def small_figure(style: Style, name: str) -> list[Contour]:
     ]
 
 
-def place(contours: list[Contour], x: float, y: float) -> list[Contour]:
+def place(contours: Sequence[Contour], x: float, y: float) -> list[Contour]:
     return [contour.map(lambda point: (point[0] + x, point[1] + y)) for contour in contours]
 
 

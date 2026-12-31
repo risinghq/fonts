@@ -10,7 +10,6 @@ from fonts.geometry import (
     Edge,
     Node,
     diagonal,
-    ellipse,
     mirror,
     polygon,
     ring,
@@ -106,12 +105,12 @@ def draw_tilde(style: Style) -> Drawing:
 
 @glyph("dieresiscomb", "\u0308")
 def draw_dieresis(style: Style) -> Drawing:
-    radius = style.stem * style.at(0.58, 0.48)
+    radius = style.stem * style.at(0.58, 0.48) * style.dot_scale
     offset = style.at(98, 116)
     middle = FLOOR + style.at(62, 70)
     return above(
         [
-            ellipse(x - radius, middle - radius, x + radius, middle + radius, 0.5523)
+            style.dot(x - radius, middle - radius, x + radius, middle + radius)
             for x in (-offset, offset)
         ]
     )

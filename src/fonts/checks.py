@@ -179,6 +179,25 @@ def check_style_names(_: Typeface, path: Path) -> Iterator[str]:
                 yield f"{style}: STAT has no name for {tag} {value:g}"
 
 
+LONGEST_NAME = 31
+"""Word on Windows cuts longer names, and then swaps the font for accented letters."""
+
+
+def check_name_length(_: Typeface, path: Path) -> Iterator[str]:
+    font = TTFont(path)
+    names = font["name"]
+    stat = font["STAT"].table
+    longest = dict.fromkeys(range(len(stat.DesignAxisRecord.Axis)), "")
+
+    for value in stat.AxisValueArray.AxisValue if stat.AxisValueArray else []:
+        name = names.getDebugName(value.ValueNameID) or ""
+        longest[value.AxisIndex] = max(longest[value.AxisIndex], name, key=len)
+
+    full = " ".join(filter(None, [names.getDebugName(1), *longest.values()]))
+    if len(full) > LONGEST_NAME:
+        yield f"{full}: {len(full)} characters, over {LONGEST_NAME}"
+
+
 def check_thin_strokes(_: Typeface, path: Path) -> Iterator[str]:
     """Without smart dropout, Windows can break a stroke thinner than a pixel."""
     font = TTFont(path)
@@ -202,6 +221,7 @@ CHECKS: dict[str, Check] = {
     "figures": check_figures,
     "marks": check_marks,
     "style names": check_style_names,
+    "name length": check_name_length,
     "thin strokes": check_thin_strokes,
 }
 
