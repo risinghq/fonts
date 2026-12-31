@@ -7,8 +7,10 @@ requires-python = ">=3.13"
 dependencies = [
   "brotli==1.2.1",
   "fonttools==4.69.1",
+  "numpy==2.5.5",
   "opentype-sanitizer==9.2.0",
   "pillow==13.0.0",
+  "scipy==1.18.1",
   "ufo2ft==3.11.0",
   "ufolib2==0.19.1",
   "uharfbuzz==0.57.0",

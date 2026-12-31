@@ -32,6 +32,7 @@ Open `build/proof.html`. The page holds the font, so the file can be sent alone.
 | `fonts show 'Ñandú' --weight 400` | Draws text to `build/show.png`                    |
 | `fonts build --change width=4`    | Builds a custom cut from changed recipe values    |
 | `fonts lab FOLDER`                | Writes the files fonts.rising.sh serves           |
+| `fonts recreate inter Inter.ttf`  | Rebuilds letters of another font and scores them  |
 
 Run each with `uv run`. `mise run check` runs the linter, the types and the
 tests, which include every font check.
@@ -48,4 +49,5 @@ FontBakery knows the defects that apps and foundries have met in other fonts.
 
 [docs/recipe.md](docs/recipe.md) explains the values that shape every letter,
 the two drawings and the lab. [docs/drawing.md](docs/drawing.md) explains
-strokes, weights and accents. [ARCHITECTURE.md](ARCHITECTURE.md) explains how a drawing becomes a font.
+strokes, weights and accents. [docs/recreate.md](docs/recreate.md) tests the
+tools against fonts we admire. [ARCHITECTURE.md](ARCHITECTURE.md) explains how a drawing becomes a font.

@@ -25,11 +25,15 @@ class Spacing:
     """How a glyph gets its side bearings.
 
     The shape sets them by default. `width` centres the shape in a fixed advance.
-    `like` takes the advance and the position of a component's glyph.
+    `like` takes the advance and the position of a component's glyph. `left` and
+    `right` set a side by hand where the measured one is wrong; a negative side
+    lets a glyph reach over its neighbour, as a code ligature does.
     """
 
     width: float | None = None
     like: str | None = None
+    left: float | None = None
+    right: float | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +66,8 @@ class Axis:
     """A way the typeface varies, under the tag CSS uses for it.
 
     `named` holds the values that apps list by name, such as Bold at 700.
+    `bends` pairs a value a person asks for with the drawn value they get, for an
+    axis whose steps should not be even. Masters are placed at drawn values.
     """
 
     tag: str
@@ -70,6 +76,7 @@ class Axis:
     default: float
     highest: float
     named: Mapping[str, float] = field(default_factory=dict[str, float])
+    bends: Mapping[float, float] = field(default_factory=dict[float, float])
 
 
 type Location = Mapping[str, float]

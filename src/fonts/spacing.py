@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from fonts.geometry import Contour, Point
-from fonts.typeface import Drawing, KerningGroups, Master, SpacingRule
+from fonts.typeface import Drawing, KerningGroups, Master, Spacing, SpacingRule
 
 SCANLINE_STEP = 10
 WIDEST_GAP = 260
@@ -76,7 +76,9 @@ def _bearing(distances: list[float], rule: SpacingRule) -> float:
     return max(rule.least_bearing, rule.stem_bearing - white)
 
 
-def _space_by_shape(contours: list[Contour], rule: SpacingRule) -> tuple[float, float]:
+def _space_by_shape(
+    contours: list[Contour], rule: SpacingRule, by_hand: Spacing
+) -> tuple[float, float]:
     """The shift and the advance that give a shape its own white on both sides."""
     profile = measure(contours)
     leftmost, rightmost = min(profile.left.values()), max(profile.right.values())
@@ -84,8 +86,11 @@ def _space_by_shape(contours: list[Contour], rule: SpacingRule) -> tuple[float, 
     left = [profile.left.get(row, float("inf")) - leftmost for row in _rows(profile)]
     right = [rightmost - profile.right.get(row, float("-inf")) for row in _rows(profile)]
 
-    shift = _bearing(left, rule) - leftmost
-    return shift, shift + rightmost + _bearing(right, rule)
+    # A scanline can miss a sharp tip, so a side set by hand starts at the true edge.
+    edges = [x for contour in contours for x, _ in contour.flatten()]
+    shift = _bearing(left, rule) - leftmost if by_hand.left is None else by_hand.left - min(edges)
+    end = rightmost + _bearing(right, rule) if by_hand.right is None else max(edges) + by_hand.right
+    return shift, shift + end
 
 
 def _space(name: str, master: Master, spaced: dict[str, SpacedGlyph]) -> SpacedGlyph:
@@ -104,7 +109,7 @@ def _space(name: str, master: Master, spaced: dict[str, SpacedGlyph]) -> SpacedG
         middle = (min(profile.left.values()) + max(profile.right.values())) / 2
         return SpacedGlyph(name, drawing, round(width / 2 - middle), round(width))
 
-    shift, width = _space_by_shape(contours, master.spacing)
+    shift, width = _space_by_shape(contours, master.spacing, drawing.spacing)
     return SpacedGlyph(name, drawing, round(shift), round(width))
 
 
