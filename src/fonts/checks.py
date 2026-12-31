@@ -21,7 +21,6 @@ REQUIRED = [*LATIN_1, *TYPOGRAPHIC]
 HEIGHT_TOLERANCE = 14
 TINIEST_CONTOUR = 200
 
-SMALLEST_TEXT = 13
 LEAST_PIXELS = {"x-height": 7, "stem": 1, "gap between two stems": 2}
 """What a screen needs to show at the smallest text size. A stroke or a gap that
 covers less than its pixels blurs into its neighbours."""
@@ -129,7 +128,7 @@ def check_marks(typeface: Typeface, path: Path) -> Iterator[str]:
 def check_legibility(typeface: Typeface, path: Path) -> Iterator[str]:
     """The default drawing keeps its strokes and its white apart at the smallest text size."""
     glyphs = TTFont(path).getGlyphSet()
-    pixel = typeface.units_per_em / SMALLEST_TEXT
+    pixel = typeface.units_per_em / typeface.smallest_text
 
     def bounds(name: str) -> tuple[float, float, float, float]:
         pen = BoundsPen(glyphs)
@@ -145,7 +144,7 @@ def check_legibility(typeface: Typeface, path: Path) -> Iterator[str]:
     for name, least in LEAST_PIXELS.items():
         pixels = measured[name] / pixel
         if pixels < least:
-            yield f"{name}: {pixels:.2f} px at {SMALLEST_TEXT} px, under {least}"
+            yield f"{name}: {pixels:.2f} px at {typeface.smallest_text} px, under {least}"
 
 
 def check_style_names(_: Typeface, path: Path) -> Iterator[str]:

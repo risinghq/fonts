@@ -132,6 +132,8 @@ class Typeface:
     kerning: KerningGroups
     features: str
     sample: str
+    smallest_text: int = 13
+    """The smallest size, in pixels, the typeface is meant to be read at."""
 
     @property
     def default_location(self) -> Location:

@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from statistics import mean, median
 
@@ -14,19 +15,35 @@ from fonts.recreate.sides import CASES, beyond, distances, score_spacing
 from fonts.recreate.study import STUDIES, Study
 from fonts.recreate.study import run as run_study
 from fonts.render import render_lines
+from fonts.rising_display import rising_display
 from fonts.rising_sans import DISPLAY_SIZE, TEXT_SIZE, rising_sans, rising_sans_lab
 from fonts.rising_sans.recipe import CONTROLS
-from fonts.typeface import Location
+from fonts.typeface import Location, Typeface
+
+RISING_SANS = "rising-sans"
+
+TYPEFACES: Mapping[str, Callable[[], Typeface]] = {
+    RISING_SANS: rising_sans,
+    "rising-display": rising_display,
+}
 
 
 def build(arguments: argparse.Namespace) -> int:
-    path = write_font(rising_sans(dict(arguments.change)), arguments.out)
+    if arguments.change and arguments.typeface != RISING_SANS:
+        print(f"--change only works on {RISING_SANS}", file=sys.stderr)
+        return 2
+
+    if arguments.change:
+        typeface = rising_sans(dict(arguments.change))
+    else:
+        typeface = TYPEFACES[arguments.typeface]()
+    path = write_font(typeface, arguments.out)
     print(f"{path}\n{path.with_suffix('.woff2')}")
     return 0
 
 
 def check(arguments: argparse.Namespace) -> int:
-    typeface = rising_sans()
+    typeface = TYPEFACES[arguments.typeface]()
     results = run_checks(typeface, write_font(typeface, arguments.out))
     for name, findings in results.items():
         print(f"{name}: {'ok' if not findings else f'{len(findings)} found'}")
@@ -36,7 +53,7 @@ def check(arguments: argparse.Namespace) -> int:
 
 
 def proof(arguments: argparse.Namespace) -> int:
-    typeface = rising_sans()
+    typeface = TYPEFACES[arguments.typeface]()
     path = write_font(typeface, arguments.out)
     since: Path | None = arguments.since
     changes = None if since is None else compare(since, path, typeface.default_location)
@@ -48,12 +65,15 @@ def proof(arguments: argparse.Namespace) -> int:
 
 
 def show(arguments: argparse.Namespace) -> int:
-    path = write_font(rising_sans(), arguments.out)
+    typeface = TYPEFACES[arguments.typeface]()
+    path = write_font(typeface, arguments.out)
+    weights = next(axis for axis in typeface.axes if axis.tag == "wght")
+    shown = arguments.weight or sorted({weights.lowest, weights.default, weights.highest})
     optical_size = min(max(arguments.size, TEXT_SIZE), DISPLAY_SIZE)
     lines: list[tuple[str, int, Location]] = [
         (text, arguments.size, {"wght": weight, "opsz": optical_size})
         for text in arguments.text
-        for weight in arguments.weight
+        for weight in shown
     ]
     image = arguments.out / "show.png"
     render_lines(path, lines).save(image)
@@ -103,7 +123,8 @@ def parse_change(word: str) -> tuple[str, float]:
 
 
 def parse_arguments(words: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="fonts", description="Build and proof Rising Sans.")
+    parser = argparse.ArgumentParser(prog="fonts", description="Build and proof our typefaces.")
+    parser.add_argument("--typeface", choices=TYPEFACES, default=RISING_SANS)
     parser.add_argument("--out", type=Path, default=Path("build"), help="output directory")
     commands = parser.add_subparsers(required=True)
 
@@ -126,7 +147,7 @@ def parse_arguments(words: list[str]) -> argparse.Namespace:
 
     show_command = commands.add_parser("show", help="draw text to a PNG")
     show_command.add_argument("text", nargs="+")
-    show_command.add_argument("--weight", type=int, nargs="+", default=[300, 400, 800])
+    show_command.add_argument("--weight", type=int, nargs="+")
     show_command.add_argument("--size", type=int, default=160)
     show_command.set_defaults(run=show)
 
