@@ -35,8 +35,10 @@ def draw_one(style: Style) -> Drawing:
     left, stem, hair = style.cap_stem * 0.72, style.cap_stem, style.cap_hair
     flag = polygon(
         (0, CAP_HEIGHT * 0.84 - hair),
-        (left + 1, CAP_HEIGHT - hair * 1.05),
-        (left + 1, CAP_HEIGHT),
+        (left, CAP_HEIGHT - hair * 1.05),
+        (left + stem / 2, CAP_HEIGHT - hair * 1.05),
+        (left + stem / 2, CAP_HEIGHT),
+        (left, CAP_HEIGHT),
         (0, CAP_HEIGHT * 0.84),
     )
     return tabular(style, [bar(left, 0, left + stem, CAP_HEIGHT), flag])

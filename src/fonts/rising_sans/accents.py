@@ -127,7 +127,7 @@ def draw_ring(style: Style) -> Drawing:
 
 @glyph("cedillacomb", "\u0327")
 def draw_cedilla(style: Style) -> Drawing:
-    thickness = style.hair * 0.86
+    thickness = style.hair * style.at(0.86, 0.58)
     right = style.at(88, 116)
     return Drawing(
         [

@@ -224,13 +224,11 @@ def draw_x(style: Style) -> Drawing:
 def draw_y(style: Style) -> Drawing:
     width, thickness, point = style.width * 1.08, style.stem * 1.08, style.stem * 1.05
     height = style.x_height
-    run = (width - point) / 2
-    depth = -DESCENDER
-    drop = run * depth / height
     left = (width - point) / 2
-    tail = polygon(
-        (left - drop, -depth), (left + point - drop, -depth), (left + point, 0), (left, 0)
-    )
+    slope = left / height
+    top = height * 0.1
+    low, high = left + DESCENDER * slope, left + top * slope
+    tail = polygon((low, DESCENDER), (low + point, DESCENDER), (high + point, top), (high, top))
     return Drawing([polygon(*wedge(width, height, thickness, point)), tail])
 
 

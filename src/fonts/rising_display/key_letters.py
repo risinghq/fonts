@@ -46,7 +46,7 @@ def arch(style: Style, left: float, width: float, foot_climb: float = 0) -> Cont
 
     return stroke(
         Joint(
-            (stem, style.x_height * 0.8),
+            (stem - 20, style.x_height * 0.8 - 38),
             (stem, counter_top - style.x_height * 0.2),
             left_heading=62,
             right_heading=NORTH,
