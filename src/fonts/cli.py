@@ -1,0 +1,78 @@
+"""The `fonts` command."""
+
+import argparse
+import sys
+from pathlib import Path
+
+from fonts.checks import run_checks
+from fonts.compare import compare
+from fonts.compiler import write_font
+from fonts.proof import build_proof
+from fonts.render import render_lines
+from fonts.rising_sans import rising_sans
+
+
+def build(arguments: argparse.Namespace) -> int:
+    path = write_font(rising_sans(), arguments.out)
+    print(f"{path}\n{path.with_suffix('.woff2')}")
+    return 0
+
+
+def check(arguments: argparse.Namespace) -> int:
+    typeface = rising_sans()
+    results = run_checks(typeface, write_font(typeface, arguments.out))
+    for name, findings in results.items():
+        print(f"{name}: {'ok' if not findings else f'{len(findings)} found'}")
+        for finding in findings:
+            print(f"  {finding}")
+    return 1 if any(results.values()) else 0
+
+
+def proof(arguments: argparse.Namespace) -> int:
+    typeface = rising_sans()
+    path = write_font(typeface, arguments.out)
+    since: Path | None = arguments.since
+    changes = None if since is None else compare(since, path, typeface.default_weight)
+
+    page = arguments.out / "proof.html"
+    page.write_text(build_proof(typeface, path, changes, since.name if since else ""))
+    print(page)
+    return 0
+
+
+def show(arguments: argparse.Namespace) -> int:
+    path = write_font(rising_sans(), arguments.out)
+    lines = [
+        (text, arguments.size, weight) for text in arguments.text for weight in arguments.weight
+    ]
+    image = arguments.out / "show.png"
+    render_lines(path, lines).save(image)
+    print(image)
+    return 0
+
+
+def parse_arguments(words: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="fonts", description="Build and proof Rising Sans.")
+    parser.add_argument("--out", type=Path, default=Path("build"), help="output directory")
+    commands = parser.add_subparsers(required=True)
+
+    commands.add_parser("build", help="write the UFO masters, TTF and WOFF2").set_defaults(
+        run=build
+    )
+    commands.add_parser("check", help="build, then check the font").set_defaults(run=check)
+
+    proof_command = commands.add_parser("proof", help="write a proof page")
+    proof_command.add_argument("--since", type=Path, help="an earlier TTF to compare with")
+    proof_command.set_defaults(run=proof)
+
+    show_command = commands.add_parser("show", help="draw text to a PNG")
+    show_command.add_argument("text", nargs="+")
+    show_command.add_argument("--weight", type=int, nargs="+", default=[300, 400, 800])
+    show_command.add_argument("--size", type=int, default=160)
+    show_command.set_defaults(run=show)
+    return parser.parse_args(words)
+
+
+def main() -> None:
+    arguments = parse_arguments(sys.argv[1:])
+    sys.exit(arguments.run(arguments))
