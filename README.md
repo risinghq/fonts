@@ -12,6 +12,10 @@ Browsers blend them by size, through the `opsz` axis.
 
 Try it, tune it and download it at [fonts.rising.sh](https://fonts.rising.sh).
 
+The second is **Rising Display**, a condensed face from Bold 700 to Black 900 for
+titles of 28 px and above. Its lowercase stems end in a steep rising cut. It is
+version 0.1.
+
 ## Start
 
 ```sh
@@ -30,6 +34,7 @@ Open `build/proof.html`. The page holds the font, so the file can be sent alone.
 | `fonts check`                     | Builds, then reports every defect it finds        |
 | `fonts proof --since old.ttf`     | Writes the proof page, with each changed glyph    |
 | `fonts show 'Ñandú' --weight 400` | Draws text to `build/show.png`                    |
+| `fonts --typeface rising-display` | Goes before any of these, to pick the typeface    |
 | `fonts build --change width=4`    | Builds a custom cut from changed recipe values    |
 | `fonts lab FOLDER`                | Writes the files fonts.rising.sh serves           |
 | `fonts recreate inter Inter.ttf`  | Rebuilds letters of another font and scores them  |

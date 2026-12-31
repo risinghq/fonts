@@ -98,6 +98,12 @@ def _finish(drawing: Drawing, recipe: Recipe) -> Drawing:
     )
 
 
+def drawings(weight: float, recipe: Recipe) -> dict[str, Drawing]:
+    """Every glyph at one weight, before it is spaced."""
+    style = Style(weight, recipe)
+    return {name: _finish(draw(style), recipe) for name, draw in GLYPHS.items()}
+
+
 def _master(name: str, location: Location, recipe: Recipe) -> Master:
     style = Style(location["wght"], recipe)
     return Master(
@@ -109,7 +115,7 @@ def _master(name: str, location: Location, recipe: Recipe) -> Master:
             depth=style.at(76, 62),
             least_bearing=max(0, style.at(16, 8) + recipe.spacing),
         ),
-        glyphs={glyph_name: _finish(draw(style), recipe) for glyph_name, draw in GLYPHS.items()},
+        glyphs=drawings(location["wght"], recipe),
     )
 
 
