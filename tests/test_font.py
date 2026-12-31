@@ -3,7 +3,14 @@ from pathlib import Path
 import pytest
 from fontTools.ttLib import TTFont
 
-from fonts.checks import CHECKS, check_coverage, check_line_room, check_marks
+from fonts.checks import (
+    CHECKS,
+    check_coverage,
+    check_line_room,
+    check_marks,
+    check_style_names,
+    check_thin_strokes,
+)
 from fonts.compare import compare
 from fonts.proof import build_proof
 from fonts.render import Shaper
@@ -46,6 +53,10 @@ def altered(font_path: Path, tmp_path: Path, change: str) -> Path:
     if change == "wider n":
         advance, bearing = font["hmtx"]["n"]
         font["hmtx"]["n"] = (advance + 40, bearing)
+    if change == "no style names":
+        font["STAT"].table.AxisValueArray = None
+    if change == "no dropout":
+        del font["prep"]
     path = tmp_path / "altered.ttf"
     font.save(path)
     return path
@@ -58,6 +69,16 @@ def test_a_missing_character_is_named(typeface: Typeface, font_path: Path, tmp_p
 
 def test_unplaced_marks_are_found(typeface: Typeface, font_path: Path, tmp_path: Path) -> None:
     assert list(check_marks(typeface, altered(font_path, tmp_path, "no marks in Latin")))
+
+
+def test_unnamed_styles_are_found(typeface: Typeface, font_path: Path, tmp_path: Path) -> None:
+    findings = list(check_style_names(typeface, altered(font_path, tmp_path, "no style names")))
+    assert "Bold: STAT has no name for wght 700" in findings
+
+
+def test_missing_dropout_is_found(typeface: Typeface, font_path: Path, tmp_path: Path) -> None:
+    findings = list(check_thin_strokes(typeface, altered(font_path, tmp_path, "no dropout")))
+    assert findings == ["prep does not turn on smart dropout"]
 
 
 def test_glyphs_outside_the_line_are_found(

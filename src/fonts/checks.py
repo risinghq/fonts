@@ -8,6 +8,7 @@ from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.tables.ttProgram import Program
 from fontTools.varLib.instancer import instantiateVariableFont
 
 from fonts.render import Shaper
@@ -147,6 +148,34 @@ def check_legibility(typeface: Typeface, path: Path) -> Iterator[str]:
             yield f"{name}: {pixels:.2f} px at {SMALLEST_TEXT} px, under {least}"
 
 
+def check_style_names(_: Typeface, path: Path) -> Iterator[str]:
+    """Apps such as InDesign look up each instance's axis values by name in STAT."""
+    font = TTFont(path)
+    stat = font["STAT"].table
+    tags = [axis.AxisTag for axis in stat.DesignAxisRecord.Axis]
+    values = stat.AxisValueArray.AxisValue if stat.AxisValueArray else []
+    named = {(tags[value.AxisIndex], value.Value) for value in values}
+    named_tags = {"wght", "opsz"}
+
+    for instance in font["fvar"].instances:
+        style = font["name"].getDebugName(instance.subfamilyNameID)
+        for tag, value in instance.coordinates.items():
+            if tag in named_tags and (tag, value) not in named:
+                yield f"{style}: STAT has no name for {tag} {value:g}"
+
+
+def check_thin_strokes(_: Typeface, path: Path) -> Iterator[str]:
+    """Without smart dropout, Windows can break a stroke thinner than a pixel."""
+    font = TTFont(path)
+    program = Program()
+    if "prep" in font:
+        program.fromBytecode(font.getTableData("prep"))
+    if not any(line.startswith("SCANTYPE") for line in program.getAssembly()):
+        yield "prep does not turn on smart dropout"
+    if "gasp" not in font:
+        yield "gasp is missing, so Windows chooses the smoothing"
+
+
 CHECKS: dict[str, Check] = {
     "legibility": check_legibility,
     "sanitizer": check_sanitizer,
@@ -156,6 +185,8 @@ CHECKS: dict[str, Check] = {
     "line room": check_line_room,
     "figures": check_figures,
     "marks": check_marks,
+    "style names": check_style_names,
+    "thin strokes": check_thin_strokes,
 }
 
 

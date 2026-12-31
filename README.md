@@ -36,6 +36,9 @@ Open `build/proof.html`. The page holds the font, so the file can be sent alone.
 Run each with `uv run`. `mise run check` runs the linter, the types and the
 tests, which include every font check.
 
+Before a release, also run `uvx fontbakery check-universal build/RisingSans.ttf`.
+FontBakery knows the defects that apps and foundries have met in other fonts.
+
 ## Change a glyph
 
 1. Keep the current build: `cp build/RisingSans.ttf /tmp/before.ttf`.

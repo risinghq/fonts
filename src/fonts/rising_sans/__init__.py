@@ -115,6 +115,14 @@ def _master(name: str, location: Location, recipe: Recipe) -> Master:
 
 WEIGHTS = {"Light": LIGHT, "Regular": REGULAR, "ExtraBold": BLACK}
 TEXT_SIZE, DISPLAY_SIZE = 16, 40
+NAMED_WEIGHTS = {
+    "Light": 300,
+    "Regular": 400,
+    "Medium": 500,
+    "SemiBold": 600,
+    "Bold": 700,
+    "ExtraBold": 800,
+}
 
 
 CUSTOM_FAMILY = "Rising Sans Custom"
@@ -130,22 +138,22 @@ def rising_sans(changes: Mapping[str, float] | None = None) -> Typeface:
         version=VERSION,
         units_per_em=1000,
         axes=[
-            Axis("wght", "Weight", LIGHT, REGULAR, BLACK),
-            Axis("opsz", "Optical size", TEXT_SIZE, TEXT_SIZE, DISPLAY_SIZE),
+            Axis("wght", "Weight", LIGHT, REGULAR, BLACK, NAMED_WEIGHTS),
+            Axis(
+                "opsz",
+                "Optical size",
+                TEXT_SIZE,
+                TEXT_SIZE,
+                DISPLAY_SIZE,
+                {"Text": TEXT_SIZE, "Display": DISPLAY_SIZE},
+            ),
         ],
         masters=[
             _master(f"{cut}{name}", {"wght": weight, "opsz": size}, recipe)
             for cut, size, recipe in (("", TEXT_SIZE, text), ("Display ", DISPLAY_SIZE, display))
             for name, weight in WEIGHTS.items()
         ],
-        instances={
-            "Light": {"wght": 300},
-            "Regular": {"wght": 400},
-            "Medium": {"wght": 500},
-            "SemiBold": {"wght": 600},
-            "Bold": {"wght": 700},
-            "ExtraBold": {"wght": 800},
-        },
+        instances={name: {"wght": weight} for name, weight in NAMED_WEIGHTS.items()},
         characters=CHARACTERS,
         kerning=KERNING,
         features=FEATURES,

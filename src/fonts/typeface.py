@@ -59,13 +59,17 @@ class SpacingRule:
 
 @dataclass(frozen=True)
 class Axis:
-    """A way the typeface varies, under the tag CSS uses for it."""
+    """A way the typeface varies, under the tag CSS uses for it.
+
+    `named` holds the values that apps list by name, such as Bold at 700.
+    """
 
     tag: str
     name: str
     lowest: float
     default: float
     highest: float
+    named: Mapping[str, float] = field(default_factory=dict[str, float])
 
 
 type Location = Mapping[str, float]
