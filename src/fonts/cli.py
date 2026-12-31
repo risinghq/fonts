@@ -9,6 +9,8 @@ from fonts.compare import compare
 from fonts.compiler import write_font
 from fonts.lab import write_lab
 from fonts.proof import build_proof
+from fonts.recreate.study import STUDIES
+from fonts.recreate.study import run as run_study
 from fonts.render import render_lines
 from fonts.rising_sans import DISPLAY_SIZE, TEXT_SIZE, rising_sans, rising_sans_lab
 from fonts.rising_sans.recipe import CONTROLS
@@ -63,6 +65,17 @@ def lab(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def recreate(arguments: argparse.Namespace) -> int:
+    results = run_study(STUDIES[arguments.study], arguments.reference, arguments.out / "study")
+    print("glyph  weight   mean  worst  advance")
+    for result in results:
+        print(
+            f"{result.glyph:5} {result.weight:7g} {result.score.mean:6.2f}"
+            f" {result.score.worst:6.1f} {result.advance_error:+8.1f}"
+        )
+    return 0
+
+
 def parse_change(word: str) -> tuple[str, float]:
     name, _, amount = word.partition("=")
     return name, float(amount)
@@ -99,6 +112,13 @@ def parse_arguments(words: list[str]) -> argparse.Namespace:
     lab_command = commands.add_parser("lab", help="write the files fonts.rising.sh serves")
     lab_command.add_argument("site", type=Path, help="the site's folder for fonts")
     lab_command.set_defaults(run=lab)
+
+    recreate_command = commands.add_parser(
+        "recreate", help="rebuild letters of an existing font and score them"
+    )
+    recreate_command.add_argument("study", choices=STUDIES)
+    recreate_command.add_argument("reference", type=Path, help="the existing variable TTF")
+    recreate_command.set_defaults(run=recreate)
     return parser.parse_args(words)
 
 

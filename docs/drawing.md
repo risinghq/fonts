@@ -30,6 +30,10 @@ place the node on the outside of a turn, so the letter keeps its size as it gets
 heavier. `straight=True` draws a line to the next node. `cut` sets the angle of
 an end.
 
+In a heavy letter the inside of a stroke is a different curve from the outside.
+`other_tension` rounds the inside on its own, and `splay` lets the two edges
+leave a node at different angles.
+
 Two nodes joined by a curve need different headings. Put a node at each extreme
 of a curve, where it runs flat or upright.
 
@@ -39,7 +43,8 @@ Strokes may overlap. Rasterizers fill the union.
 
 The sides come from the shape. Draw from x = 0 and leave them alone.
 `Spacing(width=...)` fixes the advance, as the figures do. `Spacing(like="a")`
-copies another glyph's advance.
+copies another glyph's advance. `Spacing(left=..., right=...)` sets a side by
+hand, for shapes such as `j`, `t` and `z` that the measured rule gets wrong.
 
 To change the rhythm of the whole font, edit the `SpacingRule` in
 `rising_sans/__init__.py`. Kerning is measured too: add a letter to `KERNING` to

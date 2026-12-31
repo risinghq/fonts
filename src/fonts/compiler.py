@@ -104,6 +104,7 @@ def build_masters(typeface: Typeface) -> dict[str, Font]:
             glyph = font.newGlyph(name)
             glyph.unicodes = unicodes.get(name, [])
             _write_glyph(glyph, spaced[master.name][name], spaced[master.name])
+        font.info.postscriptIsFixedPitch = len({font[name].width for name in unicodes}) == 1
 
         for side, groups in (("kern1", typeface.kerning.first), ("kern2", typeface.kerning.second)):
             for name, members in groups.items():
@@ -129,6 +130,7 @@ def _designspace(typeface: Typeface, masters: dict[str, Font]) -> DesignSpaceDoc
                 minimum=axis.lowest,
                 default=axis.default,
                 maximum=axis.highest,
+                map=sorted(axis.bends.items()),
             )
         )
     for master in typeface.masters:
@@ -144,7 +146,9 @@ def _designspace(typeface: Typeface, masters: dict[str, Font]) -> DesignSpaceDoc
     for name, location in typeface.instances.items():
         space.addInstance(
             InstanceDescriptor(
-                familyName=typeface.family, styleName=name, location=by_name(location)
+                familyName=typeface.family,
+                styleName=name,
+                location=space.map_forward(by_name(location)),
             )
         )
     return space

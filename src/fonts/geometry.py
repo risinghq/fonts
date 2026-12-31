@@ -124,6 +124,11 @@ class Node:
     `heading` is the direction of travel in degrees. `cut` is the direction of
     the cross-section, square to the heading unless given. `straight` draws a
     line to the next node; otherwise the edges curve to it with `tension`.
+
+    A heavy stroke's two edges are different curves. `splay` is the angle
+    between their headings, positive when they part, and the named edge keeps
+    `heading`. `other_tension` is the tension of the edge that is not named;
+    for a centred node, that is the right one.
     """
 
     x: float
@@ -134,6 +139,22 @@ class Node:
     cut: float | None = None
     straight: bool = False
     tension: float = TENSION
+    splay: float = 0
+    other_tension: float | None = None
+
+    @property
+    def headings(self) -> tuple[float, float]:
+        """The heading of the left and of the right edge."""
+        return (
+            self.heading + self.splay * (1 - self.edge.value) / 2,
+            self.heading - self.splay * (1 + self.edge.value) / 2,
+        )
+
+    @property
+    def tensions(self) -> tuple[float, float]:
+        """The tension of the left and of the right edge."""
+        other = self.tension if self.other_tension is None else self.other_tension
+        return (other, self.tension) if self.edge is Edge.RIGHT else (self.tension, other)
 
 
 def _direction(degrees: float) -> Point:
@@ -154,22 +175,22 @@ def _edge_points(node: Node) -> tuple[Point, Point]:
     return left, right
 
 
-def _curve(start: Point, end: Point, node: Node, following: Node) -> Segment:
+def _curve(start: Point, end: Point, leaving: float, arriving: float, tension: float) -> Segment:
     """Curve towards the corner where the two headings cross.
 
     A heavy stroke can push the corner behind an inner edge. That handle then
     has no length, which keeps the point count.
     """
-    out_x, out_y = _direction(node.heading)
-    in_x, in_y = _direction(following.heading)
+    out_x, out_y = _direction(leaving)
+    in_x, in_y = _direction(arriving)
     chord_x, chord_y = end[0] - start[0], end[1] - start[1]
 
     turn = out_x * in_y - out_y * in_x
     if abs(turn) < 1e-6:
         raise ValueError(f"nodes at {start} and {end} share a heading; use straight=True")
 
-    out_length = max(0.0, (chord_x * in_y - chord_y * in_x) / turn) * node.tension
-    in_length = max(0.0, (out_x * chord_y - out_y * chord_x) / turn) * node.tension
+    out_length = max(0.0, (chord_x * in_y - chord_y * in_x) / turn) * tension
+    in_length = max(0.0, (out_x * chord_y - out_y * chord_x) / turn) * tension
     return Segment(
         end,
         (
@@ -186,7 +207,13 @@ def stroke(*nodes: Node) -> Contour:
         segments = [
             Segment(edges[index + 1][side])
             if node.straight
-            else _curve(edges[index][side], edges[index + 1][side], node, nodes[index + 1])
+            else _curve(
+                edges[index][side],
+                edges[index + 1][side],
+                node.headings[side],
+                nodes[index + 1].headings[side],
+                node.tensions[side],
+            )
             for index, node in enumerate(nodes[:-1])
         ]
         return Contour(edges[0][side], tuple(segments))
@@ -252,6 +279,32 @@ def ellipse(
             Segment((left, centre_y), ((centre_x - reach_x, top), (left, centre_y + reach_y))),
             Segment((centre_x, bottom), ((left, centre_y - reach_y), (centre_x - reach_x, bottom))),
             Segment((right, centre_y), ((centre_x + reach_x, bottom), (right, centre_y - reach_y))),
+        ),
+    )
+
+
+def rounded_box(
+    left: float,
+    bottom: float,
+    right: float,
+    top: float,
+    turn_x: float,
+    turn_y: float,
+    tension: float = TENSION,
+) -> Contour:
+    """A box whose corners turn over `turn_x` and `turn_y`, with straight sides between."""
+    pull_x, pull_y = turn_x * (1 - tension), turn_y * (1 - tension)
+    return Contour(
+        (right, bottom + turn_y),
+        (
+            Segment((right, top - turn_y)),
+            Segment((right - turn_x, top), ((right, top - pull_y), (right - pull_x, top))),
+            Segment((left + turn_x, top)),
+            Segment((left, top - turn_y), ((left + pull_x, top), (left, top - pull_y))),
+            Segment((left, bottom + turn_y)),
+            Segment((left + turn_x, bottom), ((left, bottom + pull_y), (left + pull_x, bottom))),
+            Segment((right - turn_x, bottom)),
+            Segment((right, bottom + turn_y), ((right - pull_x, bottom), (right, bottom + pull_y))),
         ),
     )
 
