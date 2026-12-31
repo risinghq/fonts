@@ -8,6 +8,7 @@ from fonts.checks import (
     check_coverage,
     check_line_room,
     check_marks,
+    check_name_length,
     check_style_names,
     check_thin_strokes,
 )
@@ -55,6 +56,8 @@ def altered(font_path: Path, tmp_path: Path, change: str) -> Path:
         font["hmtx"]["n"] = (advance + 40, bearing)
     if change == "no style names":
         font["STAT"].table.AxisValueArray = None
+    if change == "long name":
+        font["name"].setName("Rising Documentation", 1, 3, 1, 0x409)
     if change == "no dropout":
         del font["prep"]
     path = tmp_path / "altered.ttf"
@@ -74,6 +77,13 @@ def test_unplaced_marks_are_found(typeface: Typeface, font_path: Path, tmp_path:
 def test_unnamed_styles_are_found(typeface: Typeface, font_path: Path, tmp_path: Path) -> None:
     findings = list(check_style_names(typeface, altered(font_path, tmp_path, "no style names")))
     assert "Bold: STAT has no name for wght 700" in findings
+
+
+def test_a_name_too_long_for_word_is_found(
+    typeface: Typeface, font_path: Path, tmp_path: Path
+) -> None:
+    findings = list(check_name_length(typeface, altered(font_path, tmp_path, "long name")))
+    assert findings == ["Rising Documentation ExtraBold Large: 36 characters, over 31"]
 
 
 def test_missing_dropout_is_found(typeface: Typeface, font_path: Path, tmp_path: Path) -> None:

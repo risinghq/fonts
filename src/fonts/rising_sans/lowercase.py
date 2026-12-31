@@ -9,7 +9,6 @@ from fonts.geometry import (
     Node,
     bar,
     diagonal,
-    ellipse,
     half_turn,
     limb,
     mirror,
@@ -221,10 +220,10 @@ def draw_dotless_j(style: Style) -> Drawing:
 
 
 def tittle(style: Style) -> Contour:
-    radius = style.stem * style.at(0.62, 0.57)
+    radius = style.stem * style.at(0.62, 0.57) * style.dot_scale
     middle = style.x_height + style.at(156, 172)
-    return ellipse(
-        style.stem / 2 - radius, middle - radius, style.stem / 2 + radius, middle + radius, 0.5523
+    return style.dot(
+        style.stem / 2 - radius, middle - radius, style.stem / 2 + radius, middle + radius
     )
 
 

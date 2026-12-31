@@ -24,6 +24,10 @@ class Recipe:
     """How far curves push into their corners, in percent. A circle is 55."""
     rise: float
     """How far a stem's top climbs, in percent of its width."""
+    square_dots: bool = False
+    """Whether dots are square, as in a neo-grotesque, or round."""
+    figure_space: float = 0
+    """Added to the width that all figures share."""
 
     def changed(self, changes: Mapping[str, float]) -> "Recipe":
         """This recipe with an amount added to each named value."""

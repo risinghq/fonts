@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from functools import partial
 
-from fonts.geometry import Contour, Edge, Node, polygon
+from fonts.geometry import Contour, Edge, Node, bar, ellipse, polygon
 from fonts.rising_sans.recipe import Recipe
 from fonts.typeface import Drawing
 
@@ -37,6 +37,16 @@ class Style:
         """The height of a curve's end, moved away from the letter's middle."""
         away = 1 if fraction > 0.5 else -1
         return fraction + away * self.recipe.aperture / 100
+
+    @property
+    def dot_scale(self) -> float:
+        """A square dot is narrower than a round one, so that i's is as wide as its stem."""
+        return self.at(0.5 / 0.62, 0.5 / 0.57) if self.recipe.square_dots else 1
+
+    def dot(self, left: float, bottom: float, right: float, top: float) -> Contour:
+        if self.recipe.square_dots:
+            return bar(left, bottom, right, top)
+        return ellipse(left, bottom, right, top, 0.5523)
 
     @property
     def x_height(self) -> float:

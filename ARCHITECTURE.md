@@ -13,7 +13,7 @@ rising_sans/  ->  typeface.py  ->  spacing.py  ->  compiler.py  ->  build/*.ufo
 | `geometry.py`  | Outlines and the strokes that build them               |
 | `typeface.py`  | The data a typeface is made of                         |
 | `rising_sans/` | The drawings, proportions, kerning groups and features |
-| `rising_display/` | The condensed face for titles, and its hand-set sides |
+| `rising_display/` | The recipe and the drawings that make the neo-grotesque |
 | `spacing.py`   | Side bearings and kerning, measured from the shapes    |
 | `seams.py`     | Edges where shapes touch but do not overlap            |
 | `compiler.py`  | The UFO masters and the binary fonts                   |
@@ -34,6 +34,6 @@ rising_sans/  ->  typeface.py  ->  spacing.py  ->  compiler.py  ->  build/*.ufo
 - Checks, comparisons and proofs read glyphs from the font file, never from the
   drawings. A defect the compiler adds is therefore visible to them.
 - `spacing.py` does not know any typeface. Each one is a package that returns a
-  `Typeface`. `rising_display/` borrows the glyphs it lacks from `rising_sans/`,
-  never the other way round.
+  `Typeface`. `rising_display/` takes the glyphs it does not draw from
+  `rising_sans/`, set to its own recipe, and never the other way round.
 - ufo2ft and fontTools own the OpenType tables. This repository writes none.
