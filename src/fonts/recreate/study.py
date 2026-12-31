@@ -8,8 +8,8 @@ TrueType curves and the weights between the two.
 # fontTools builds its tables from data, so their fields have no types.
 # pyright: reportAttributeAccessIssue=false
 
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -37,9 +37,6 @@ NO_KERNING = KerningGroups({}, {}, frozenset(), frozenset())
 UNUSED_RULE = SpacingRule(0, 0, 0)
 """Every fitted glyph takes its sides from the target."""
 
-type Extras = Callable[[float], Mapping[str, Drawing]]
-"""Glyphs to add at a weight, given as 0 for the lightest and 1 for the heaviest."""
-
 
 @dataclass(frozen=True)
 class Study:
@@ -50,7 +47,6 @@ class Study:
     heaviest: float
     characters: Mapping[str, str]
     """Glyph names by character."""
-    extras: Extras = field(default=lambda _: {})
     features: str = ""
     spaced_by_shape: bool = True
     """False for a monospaced font, whose sides follow from the fixed advance."""
@@ -75,10 +71,10 @@ def _fitted(sketch: Sketch, name: str, reference: Path, lightest: float, weight:
     numbers = first_guess(sketch)
     for step in np.arange(lightest, weight, WEIGHT_STEP):
         lighter = read_glyph(reference, name, {"wght": step})
-        numbers = fit(sketch, lighter.outline, numbers).numbers
+        numbers = fit(sketch, lighter.contours, numbers).numbers
 
     target = read_glyph(reference, name, {"wght": weight})
-    contours = sketch(**fit(sketch, target.outline, numbers).numbers)
+    contours = sketch(**fit(sketch, target.contours, numbers).numbers)
     points = [x for contour in contours for x, _ in contour.flatten()]
     return Drawing(contours, spacing=Spacing(left=min(points), right=target.advance - max(points)))
 
@@ -103,14 +99,13 @@ def recreate(study: Study, reference: Path) -> Typeface:
         os2.sxHeight * scale, os2.sCapHeight * scale, line.ascent * scale, line.descent * scale
     )
 
-    def master(name: str, weight: float, heaviness: float) -> Master:
+    def master(name: str, weight: float) -> Master:
         drawings = {
             glyph: _fitted(sketch, glyph, reference, study.lightest, weight)
             for glyph, sketch in study.sketches.items()
         }
         blanks = {".notdef": _space(font, weight), "space": _space(font, weight)}
-        glyphs = {**blanks, **drawings, **study.extras(heaviness)}
-        return Master(name, {"wght": weight}, metrics, UNUSED_RULE, glyphs)
+        return Master(name, {"wght": weight}, metrics, UNUSED_RULE, {**blanks, **drawings})
 
     return Typeface(
         family=study.family,
@@ -126,7 +121,7 @@ def recreate(study: Study, reference: Path) -> Typeface:
                 bends=_bends(font, study.lightest, study.heaviest),
             )
         ],
-        masters=[master("Light", study.lightest, 0), master("Heavy", study.heaviest, 1)],
+        masters=[master("Light", study.lightest), master("Heavy", study.heaviest)],
         instances={},
         characters={ord(text): name for text, name in {" ": "space", **study.characters}.items()},
         kerning=NO_KERNING,
@@ -174,7 +169,6 @@ LILEX = Study(
         "-": "hyphen",
         ">": "greater",
     },
-    extras=slab_mono.code_glyphs,
     features=slab_mono.CODE_FEATURES,
     spaced_by_shape=False,
 )

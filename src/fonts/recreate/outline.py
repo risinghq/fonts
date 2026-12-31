@@ -1,7 +1,9 @@
 """The edge of the ink, as short pieces that can be measured against another edge."""
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +17,10 @@ type Points = np.ndarray
 """Rows of x and y."""
 
 PIECES_PER_SEGMENT = 14
+LONGEST_PIECE = 6
+"""A piece counts as edge or not by its middle alone, so one that runs into other
+ink ends its edge in the wrong place, by up to half its length."""
+
 SIDE_STEP = 0.4
 """How far to each side of an edge the ink is looked for, in units."""
 
@@ -59,19 +65,24 @@ class Outline:
         return np.where(self.winding(points) != 0, -distances, distances)
 
 
-def outline(contours: Iterable[Contour], pieces: int = PIECES_PER_SEGMENT) -> Outline:
-    """Every segment gives the same number of pieces, so a sketch keeps its count."""
+def outline(contours: Iterable[Contour], pieces: int | None = None) -> Outline:
+    """Cut every segment into short pieces, or into the same number of `pieces`."""
     starts, ends = [], []
-    steps = np.linspace(0, 1, pieces + 1)[:, None]
     for contour in contours:
         start = np.array(contour.start)
         for segment in contour.segments:
             corners = [start, *map(np.array, segment.handles), np.array(segment.end)]
+            steps = np.linspace(0, 1, (pieces or _pieces_needed(corners)) + 1)[:, None]
             points = _along_line(corners, steps) if len(corners) == 2 else _along(corners, steps)
             starts.append(points[:-1])
             ends.append(points[1:])
             start = corners[-1]
     return _with_visibility(np.concatenate(starts), np.concatenate(ends))
+
+
+def _pieces_needed(corners: list[Points]) -> int:
+    length = sum(math.dist(start, end) for start, end in pairwise(corners))
+    return max(1, math.ceil(length / LONGEST_PIECE))
 
 
 def _along_line(corners: list[Points], steps: Points) -> Points:
@@ -133,8 +144,12 @@ class _ContourPen(BasePen):
 class Target:
     """A glyph of a built font, in units of 1000 to the em."""
 
-    outline: Outline
+    contours: list[Contour]
     advance: float
+
+    @property
+    def outline(self) -> Outline:
+        return outline(self.contours)
 
 
 def units_per_em(font: TTFont) -> int:
@@ -151,4 +166,4 @@ def read_glyph(path: Path, name: str, location: Location) -> Target:
     font = TTFont(path)
     glyphs = font.getGlyphSet(location=dict(location))
     scale = 1000 / units_per_em(font)
-    return Target(outline(read_contours(glyphs, name, scale), pieces=8), glyphs[name].width * scale)
+    return Target(read_contours(glyphs, name, scale), glyphs[name].width * scale)

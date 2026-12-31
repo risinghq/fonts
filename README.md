@@ -50,4 +50,6 @@ FontBakery knows the defects that apps and foundries have met in other fonts.
 [docs/recipe.md](docs/recipe.md) explains the values that shape every letter,
 the two drawings and the lab. [docs/drawing.md](docs/drawing.md) explains
 strokes, weights and accents. [docs/recreate.md](docs/recreate.md) tests the
-tools against fonts we admire. [ARCHITECTURE.md](ARCHITECTURE.md) explains how a drawing becomes a font.
+tools against fonts we admire. [docs/new-typeface.md](docs/new-typeface.md) gives
+the order to draw a new one in. [ARCHITECTURE.md](ARCHITECTURE.md) explains how a
+drawing becomes a font.

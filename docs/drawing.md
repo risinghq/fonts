@@ -34,6 +34,12 @@ In a heavy letter the inside of a stroke is a different curve from the outside.
 `other_tension` rounds the inside on its own, and `splay` lets the two edges
 leave a node at different angles.
 
+Where a stroke leaves a stem, use a `Joint` instead of a `Node`. Its two edges
+touch the stem at different heights and headings, so it takes each on its own.
+
+A tension can be a pair: the first bends the start of the curve, the second its
+end.
+
 Two nodes joined by a curve need different headings. Put a node at each extreme
 of a curve, where it runs flat or upright.
 
@@ -45,6 +51,8 @@ The sides come from the shape. Draw from x = 0 and leave them alone.
 `Spacing(width=...)` fixes the advance, as the figures do. `Spacing(like="a")`
 copies another glyph's advance. `Spacing(left=..., right=...)` sets a side by
 hand, for shapes such as `j`, `t` and `z` that the measured rule gets wrong.
+`Spacing(left=SideOf("n", "left"))` copies a side of another glyph, and `plus`
+adjusts the copy.
 
 To change the rhythm of the whole font, edit the `SpacingRule` in
 `rising_sans/__init__.py`. Kerning is measured too: add a letter to `KERNING` to

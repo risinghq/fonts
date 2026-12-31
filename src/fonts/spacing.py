@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from fonts.geometry import Contour, Point
-from fonts.typeface import Drawing, KerningGroups, Master, Spacing, SpacingRule
+from fonts.typeface import Drawing, KerningGroups, Master, SideOf, SpacingRule
 
 SCANLINE_STEP = 10
 WIDEST_GAP = 260
@@ -87,8 +87,22 @@ def side_bearings(profile: Profile, rule: SpacingRule) -> tuple[float, float]:
     return _bearing(left, rule), _bearing(right, rule)
 
 
+def _side_by_hand(side: float | SideOf | None, spaced: Mapping[str, SpacedGlyph]) -> float | None:
+    if not isinstance(side, SideOf):
+        return side
+
+    glyph = spaced[side.glyph]
+    contours = resolve_contours(glyph.drawing, spaced)
+    edges = [x + glyph.shift for contour in contours for x, _ in contour.flatten()]
+    white = min(edges) if side.side == "left" else glyph.width - max(edges)
+    return white + side.plus
+
+
 def _space_by_shape(
-    contours: list[Contour], rule: SpacingRule, by_hand: Spacing
+    contours: list[Contour],
+    rule: SpacingRule,
+    left_by_hand: float | None,
+    right_by_hand: float | None,
 ) -> tuple[float, float]:
     """The shift and the advance that give a shape its own white on both sides."""
     profile = measure(contours)
@@ -97,10 +111,10 @@ def _space_by_shape(
 
     # A scanline can miss a sharp tip, so a side set by hand starts at the true edge.
     edges = [x for contour in contours for x, _ in contour.flatten()]
-    if by_hand.left is not None:
-        left, start = by_hand.left, min(edges)
-    if by_hand.right is not None:
-        right, end = by_hand.right, max(edges)
+    if left_by_hand is not None:
+        left, start = left_by_hand, min(edges)
+    if right_by_hand is not None:
+        right, end = right_by_hand, max(edges)
     return left - start, left - start + end + right
 
 
@@ -120,7 +134,12 @@ def _space(name: str, master: Master, spaced: dict[str, SpacedGlyph]) -> SpacedG
         middle = (min(profile.left.values()) + max(profile.right.values())) / 2
         return SpacedGlyph(name, drawing, round(width / 2 - middle), round(width))
 
-    shift, width = _space_by_shape(contours, master.spacing, drawing.spacing)
+    shift, width = _space_by_shape(
+        contours,
+        master.spacing,
+        _side_by_hand(drawing.spacing.left, spaced),
+        _side_by_hand(drawing.spacing.right, spaced),
+    )
     return SpacedGlyph(name, drawing, round(shift), round(width))
 
 
@@ -155,19 +174,30 @@ def resolve_contours(drawing: Drawing, spaced: Mapping[str, SpacedGlyph]) -> lis
     return contours
 
 
+def _needs(drawing: Drawing) -> list[str]:
+    """The glyphs a drawing is made of or takes a side from."""
+    sides = (drawing.spacing.left, drawing.spacing.right)
+    return [
+        *(component.base for component in drawing.components),
+        *(side.glyph for side in sides if isinstance(side, SideOf)),
+    ]
+
+
 def space_glyphs(master: Master) -> dict[str, SpacedGlyph]:
-    """Space every glyph of a master, each after the glyphs it is made of."""
+    """Space every glyph of a master, each after the glyphs it needs."""
     spaced: dict[str, SpacedGlyph] = {}
 
-    def visit(name: str) -> None:
+    def visit(name: str, waiting: tuple[str, ...]) -> None:
         if name in spaced:
             return
-        for component in master.glyphs[name].components:
-            visit(component.base)
+        if name in waiting:
+            raise ValueError(f"spacing goes in a circle: {' -> '.join([*waiting, name])}")
+        for needed in _needs(master.glyphs[name]):
+            visit(needed, (*waiting, name))
         spaced[name] = _space(name, master, spaced)
 
     for name in master.glyphs:
-        visit(name)
+        visit(name, ())
     return spaced
 
 

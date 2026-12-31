@@ -4,10 +4,12 @@ from functools import partial
 
 from fonts.geometry import (
     EAST,
+    NORTH,
     SOUTH,
     WEST,
     Contour,
     Edge,
+    Joint,
     Node,
     bar,
     diagonal,
@@ -84,20 +86,24 @@ def a(
     right=484.0,
     shoulder=360.0,
     stem=88.0,
-    shelf_y=335.0,
-    shelf_heading=190.0,
-    shelf=70.0,
-    waist_x=230.0,
-    waist_y=312.0,
-    waist=72.0,
+    corner=372.0,
+    counter_top=273.0,
+    counter_heading=196.0,
+    waist_x=256.0,
+    waist_y=316.0,
+    waist_heading=187.0,
+    waist=74.0,
+    waist_cut=97.0,
     left=44.0,
     bowl_y=155.0,
     bottom=-13.0,
     belly=235.0,
     bowl_hair=78.0,
-    joint_y=130.0,
-    joint=50.0,
-    joint_heading=60.0,
+    crotch=121.0,
+    crotch_heading=65.0,
+    counter_side=197.0,
+    corner_curve=0.59,
+    shelf_counter=0.59,
     end_splay=0.0,
     crown_cut=90.0,
     belly_cut=90.0,
@@ -124,13 +130,28 @@ def a(
             outer_clockwise(right, 0, SOUTH, stem),
         ),
         stroke(
-            outer(right - stem / 2, shelf_y, shelf_heading, shelf, straight=True),
-            outer(waist_x, waist_y, shelf_heading, waist, tension=curve, other_tension=counter),
+            Joint(
+                (right - stem, counter_top),
+                (right - stem, corner),
+                counter_heading,
+                SOUTH,
+                left_tension=shelf_counter,
+                right_tension=corner_curve,
+            ),
+            outer(
+                waist_x,
+                waist_y,
+                waist_heading,
+                waist,
+                cut=waist_cut,
+                tension=curve,
+                other_tension=counter,
+            ),
             outer(left, bowl_y, SOUTH, stem, tension=curve, other_tension=counter),
             outer(
                 belly, bottom, EAST, bowl_hair, cut=belly_cut, tension=curve, other_tension=counter
             ),
-            outer(right - stem / 2, joint_y, joint_heading, joint),
+            Joint((right - stem, counter_side), (right - stem, crotch), NORTH, crotch_heading),
         ),
     ]
 
@@ -206,6 +227,9 @@ def _double_curve(
     curve: float,
     counter: float,
     end_counter: float,
+    turn: float,
+    spine_curve: float,
+    spine_turn: float,
 ) -> list[Contour]:
     return [
         stroke(
@@ -220,8 +244,22 @@ def _double_curve(
                 other_tension=end_counter,
             ),
             outer(crown, top, WEST, hair, cut=crown_cut, tension=curve, other_tension=counter),
-            outer(left, upper, SOUTH, stem, tension=curve, other_tension=counter),
-            Node(spine_x, spine_y, spine_heading, spine, tension=counter, other_tension=curve),
+            outer(
+                left,
+                upper,
+                SOUTH,
+                stem,
+                tension=(curve, spine_curve),
+                other_tension=(turn, spine_turn),
+            ),
+            Node(
+                spine_x,
+                spine_y,
+                spine_heading,
+                spine,
+                tension=(spine_curve, curve),
+                other_tension=(spine_turn, turn),
+            ),
             outer_clockwise(right, lower, SOUTH, stem, tension=curve, other_tension=counter),
             outer_clockwise(
                 belly, bottom, WEST, hair, cut=belly_cut, tension=curve, other_tension=end_counter
@@ -265,6 +303,9 @@ def s(
     curve=0.59,
     counter=0.59,
     end_counter=0.59,
+    turn=0.59,
+    spine_curve=0.59,
+    spine_turn=0.59,
 ) -> list[Contour]:
     return _double_curve(**locals())
 
@@ -301,6 +342,9 @@ def S(
     curve=0.59,
     counter=0.59,
     end_counter=0.59,
+    turn=0.59,
+    spine_curve=0.59,
+    spine_turn=0.59,
 ) -> list[Contour]:
     return _double_curve(**locals())
 
@@ -382,6 +426,7 @@ def R(
     middle=503.0,
     waist=282.0,
     hair=82.0,
+    waist_hair=82.0,
     side=92.0,
     hip=380.0,
     foot=560.0,
@@ -396,10 +441,10 @@ def R(
             outer_clockwise(inside_stem, top, EAST, hair, straight=True),
             outer_clockwise(lobe, top, EAST, hair, tension=curve, other_tension=counter),
             outer_clockwise(right, middle, SOUTH, side, tension=curve, other_tension=counter),
-            outer_clockwise(lobe, waist, WEST, hair, straight=True),
-            outer_clockwise(inside_stem, waist, WEST, hair),
+            outer_clockwise(lobe, waist, WEST, waist_hair, straight=True),
+            outer_clockwise(inside_stem, waist, WEST, waist_hair),
         ),
-        diagonal((foot, 0), (hip, waist + hair / 2), leg),
+        diagonal((foot, 0), (hip, waist + waist_hair / 2), leg),
     ]
 
 
