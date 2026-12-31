@@ -9,14 +9,24 @@ from fontTools.designspaceLib import (
     InstanceDescriptor,
     SourceDescriptor,
 )
-from fontTools.ttLib import TTFont
+from fontTools.otlLib.builder import buildStatTable
+from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
+from fontTools.ttLib.tables.ttProgram import Program
 from ufoLib2.objects import Font, Glyph
 
 from fonts.spacing import SpacedGlyph, kern_pairs, place_components, shift_contour, space_glyphs
 from fonts.typeface import Location, Master, Typeface
 
 LINE_ROOM_ABOVE, LINE_ROOM_BELOW = 0.95, 0.25
+
+ELIDABLE = 2
+"""The STAT flag of a name that apps leave out, as in "Bold" for "Text Bold"."""
+
+KEEP_THIN_STROKES = ["PUSHW[ ]", "511", "SCANCTRL[ ]", "PUSHB[ ]", "4", "SCANTYPE[ ]"]
+"""Turns on smart dropout at every size, so a stroke thinner than a pixel stays whole."""
+
+SMOOTH_AT_EVERY_SIZE = {0xFFFF: 0b1111}
 
 
 def _write_glyph(glyph: Glyph, spaced: SpacedGlyph, others: dict[str, SpacedGlyph]) -> None:
@@ -143,7 +153,42 @@ def _designspace(typeface: Typeface, masters: dict[str, Font]) -> DesignSpaceDoc
 def compile_font(typeface: Typeface, masters: dict[str, Font]) -> TTFont:
     font = ufo2ft.compileVariableTTF(_designspace(typeface, masters))
     _flag_overlaps(font)
+    _name_axis_values(font, typeface)
+    _set_screen_rendering(font)
     return font
+
+
+def _name_axis_values(font: TTFont, typeface: Typeface) -> None:
+    """Name the stops of each axis, which design apps read to build their style menus."""
+    axes = [
+        {
+            "tag": axis.tag,
+            "name": axis.name,
+            "values": [
+                {
+                    "name": name,
+                    "value": value,
+                    "flags": ELIDABLE if value == axis.default else 0,
+                }
+                for name, value in axis.named.items()
+            ],
+        }
+        for axis in typeface.axes
+    ]
+    buildStatTable(font, axes, elidedFallbackName="Regular", macNames=False)
+
+
+def _set_screen_rendering(font: TTFont) -> None:
+    """Tell Windows to smooth the outlines, which carry no hints, and to keep thin strokes."""
+    program = Program()
+    program.fromAssembly(KEEP_THIN_STROKES)
+    prep = newTable("prep")
+    prep.decompile(program.getBytecode(), font)
+    font["prep"] = prep
+
+    font["gasp"] = newTable("gasp")
+    font["gasp"].version = 1
+    font["gasp"].gaspRange = SMOOTH_AT_EVERY_SIZE
 
 
 def _flag_overlaps(font: TTFont) -> None:
