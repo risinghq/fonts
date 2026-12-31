@@ -14,7 +14,7 @@ from fontTools.ttLib.tables._g_l_y_f import flagOverlapSimple
 from ufoLib2.objects import Font, Glyph
 
 from fonts.spacing import SpacedGlyph, kern_pairs, place_components, shift_contour, space_glyphs
-from fonts.typeface import Master, Typeface
+from fonts.typeface import Location, Master, Typeface
 
 LINE_ROOM_ABOVE, LINE_ROOM_BELOW = 0.95, 0.25
 
@@ -46,7 +46,7 @@ def _rounded(point: tuple[float, float]) -> tuple[int, int]:
 
 
 def _set_info(font: Font, typeface: Typeface, master: Master) -> None:
-    metrics, units = typeface.metrics, typeface.units_per_em
+    metrics, units = master.metrics, typeface.units_per_em
     major, minor = typeface.version.split(".")
     ascent, descent = round(units * LINE_ROOM_ABOVE), -round(units * LINE_ROOM_BELOW)
 
@@ -60,7 +60,7 @@ def _set_info(font: Font, typeface: Typeface, master: Master) -> None:
 
     info.copyright = "Copyright RisingHQ"
     info.openTypeOS2VendorID = "RISE"
-    info.openTypeOS2WeightClass = master.weight
+    info.openTypeOS2WeightClass = round(master.location["wght"])
     info.openTypeOS2Selection = [7]
     info.openTypeOS2Type = []
 
@@ -106,17 +106,21 @@ def build_masters(typeface: Typeface) -> dict[str, Font]:
 
 
 def _designspace(typeface: Typeface, masters: dict[str, Font]) -> DesignSpaceDocument:
-    weights = [master.weight for master in typeface.masters]
+    def by_name(location: Location) -> dict[str, float]:
+        full = typeface.full_location(location)
+        return {axis.name: full[axis.tag] for axis in typeface.axes}
+
     space = DesignSpaceDocument()
-    space.addAxis(
-        AxisDescriptor(
-            name="Weight",
-            tag="wght",
-            minimum=min(weights),
-            default=typeface.default_weight,
-            maximum=max(weights),
+    for axis in typeface.axes:
+        space.addAxis(
+            AxisDescriptor(
+                name=axis.name,
+                tag=axis.tag,
+                minimum=axis.lowest,
+                default=axis.default,
+                maximum=axis.highest,
+            )
         )
-    )
     for master in typeface.masters:
         space.addSource(
             SourceDescriptor(
@@ -124,13 +128,13 @@ def _designspace(typeface: Typeface, masters: dict[str, Font]) -> DesignSpaceDoc
                 font=masters[master.name],
                 familyName=typeface.family,
                 styleName=master.name,
-                location={"Weight": master.weight},
+                location=by_name(master.location),
             )
         )
-    for name, weight in typeface.instances.items():
+    for name, location in typeface.instances.items():
         space.addInstance(
             InstanceDescriptor(
-                familyName=typeface.family, styleName=name, location={"Weight": weight}
+                familyName=typeface.family, styleName=name, location=by_name(location)
             )
         )
     return space

@@ -39,6 +39,25 @@ class Contour:
             ),
         )
 
+    def tightened(self, factor: float) -> "Contour":
+        """Lengthen every handle by a factor, which pushes curves into their corners."""
+
+        def pull(end: Point, handle: Point) -> Point:
+            return (
+                end[0] + (handle[0] - end[0]) * factor,
+                end[1] + (handle[1] - end[1]) * factor,
+            )
+
+        segments: list[Segment] = []
+        start = self.start
+        for segment in self.segments:
+            if segment.handles:
+                first, second = segment.handles
+                segment = Segment(segment.end, (pull(start, first), pull(segment.end, second)))
+            segments.append(segment)
+            start = segment.end
+        return Contour(self.start, tuple(segments))
+
     def reversed(self) -> "Contour":
         starts = [self.start, *(segment.end for segment in self.segments)]
         backwards = [

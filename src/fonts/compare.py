@@ -7,6 +7,8 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 
+from fonts.typeface import Location
+
 
 @dataclass(frozen=True)
 class GlyphShape:
@@ -34,9 +36,9 @@ class GlyphChange:
         return ", ".join(parts)
 
 
-def read_shapes(path: Path, weight: int) -> dict[str, GlyphShape]:
+def read_shapes(path: Path, location: Location) -> dict[str, GlyphShape]:
     font = TTFont(path)
-    glyphs = font.getGlyphSet(location={"wght": weight})
+    glyphs = font.getGlyphSet(location=dict(location))
     shapes: dict[str, GlyphShape] = {}
     for name in font.getGlyphOrder():
         recording = DecomposingRecordingPen(glyphs)
@@ -47,8 +49,8 @@ def read_shapes(path: Path, weight: int) -> dict[str, GlyphShape]:
     return shapes
 
 
-def compare(before: Path, after: Path, weight: int) -> list[GlyphChange]:
-    old, new = read_shapes(before, weight), read_shapes(after, weight)
+def compare(before: Path, after: Path, location: Location) -> list[GlyphChange]:
+    old, new = read_shapes(before, location), read_shapes(after, location)
     return [
         GlyphChange(name, old.get(name), new.get(name))
         for name in dict.fromkeys([*new, *old])

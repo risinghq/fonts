@@ -87,11 +87,11 @@ def draw_c(style: Style) -> Drawing:
     return Drawing(
         [
             stroke(
-                outer(width, CAP_HEIGHT * 0.725, 108, style.cap_hair, cut=196),
+                outer(width, CAP_HEIGHT * style.opened(0.725), 108, style.cap_hair, cut=196),
                 outer(crown, TOP, WEST, style.cap_hair),
                 outer(0, MIDDLE, SOUTH, style.cap_stem),
                 outer(crown, BOTTOM, EAST, style.cap_hair),
-                outer(width, CAP_HEIGHT * 0.275, 72, style.cap_hair, cut=164),
+                outer(width, CAP_HEIGHT * style.opened(0.275), 72, style.cap_hair, cut=164),
             )
         ],
         anchors={"top": (crown, CAP_HEIGHT), "bottom": (crown, 0)},
@@ -145,7 +145,9 @@ def draw_g(style: Style) -> Drawing:
     return Drawing(
         [
             stroke(
-                outer(width * 0.965, CAP_HEIGHT * 0.735, 112, style.cap_hair, cut=200),
+                outer(
+                    width * 0.965, CAP_HEIGHT * style.opened(0.735), 112, style.cap_hair, cut=200
+                ),
                 outer(crown, TOP, WEST, style.cap_hair),
                 outer(0, MIDDLE, SOUTH, style.cap_stem),
                 outer(crown, BOTTOM, EAST, style.cap_hair),
@@ -300,7 +302,7 @@ def draw_r(style: Style) -> Drawing:
 def draw_s(style: Style) -> Drawing:
     width = style.at(504, 604)
     return Drawing(
-        [stroke(*double_curve_nodes(width, BOTTOM, TOP, style.cap_stem, style.cap_hair))],
+        [stroke(*double_curve_nodes(style, width, BOTTOM, TOP, style.cap_stem, style.cap_hair))],
         anchors={"top": (width / 2, CAP_HEIGHT), "bottom": (width / 2, 0)},
     )
 

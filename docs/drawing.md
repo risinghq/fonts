@@ -1,7 +1,8 @@
 # Drawing a glyph
 
 A glyph is a function that takes a `Style` and returns a `Drawing`. It runs once
-for each master: Light, Regular and ExtraBold.
+for each master: Light, Regular and ExtraBold, in the text and in the display
+drawing. What differs between those two is in the [recipe](recipe.md).
 
 ```python
 @glyph("l", "l")

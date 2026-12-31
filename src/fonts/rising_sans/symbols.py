@@ -27,7 +27,6 @@ from fonts.rising_sans.style import (
     ASCENDER,
     CAP_HEIGHT,
     OVERSHOOT,
-    X_HEIGHT,
     Style,
     glyph,
     outer,
@@ -63,7 +62,7 @@ def tail(style: Style, x: float, bottom: float) -> Contour:
 
 @glyph("space", " ")
 def draw_space(style: Style) -> Drawing:
-    return Drawing(spacing=Spacing(width=style.at(236, 220)))
+    return Drawing(spacing=Spacing(width=style.at(236, 220) + style.recipe.word_space))
 
 
 @glyph("nbspace", "\u00a0")
@@ -88,12 +87,12 @@ def draw_comma(style: Style) -> Drawing:
 
 @glyph("colon", ":")
 def draw_colon(style: Style) -> Drawing:
-    return Drawing([dot(style, 0, 0), dot(style, 0, X_HEIGHT - dot_size(style) - 20)])
+    return Drawing([dot(style, 0, 0), dot(style, 0, style.x_height - dot_size(style) - 20)])
 
 
 @glyph("semicolon", ";")
 def draw_semicolon(style: Style) -> Drawing:
-    return Drawing([tail(style, 0, 0), dot(style, 0, X_HEIGHT - dot_size(style) - 20)])
+    return Drawing([tail(style, 0, 0), dot(style, 0, style.x_height - dot_size(style) - 20)])
 
 
 @glyph("ellipsis", "…")
@@ -133,14 +132,14 @@ def draw_exclamation(style: Style) -> Drawing:
     return Drawing(exclamation(style))
 
 
-def inverted(contours: list[Contour]) -> list[Contour]:
+def inverted(style: Style, contours: list[Contour]) -> list[Contour]:
     """Turn a mark over so it hangs from the x-height, as Spanish sets it."""
-    return [half_turn(contour, (0, X_HEIGHT / 2)) for contour in contours]
+    return [half_turn(contour, (0, style.x_height / 2)) for contour in contours]
 
 
 @glyph("exclamdown", "¡")
 def draw_inverted_exclamation(style: Style) -> Drawing:
-    return Drawing(inverted(exclamation(style)))
+    return Drawing(inverted(style, exclamation(style)))
 
 
 def question(style: Style) -> list[Contour]:
@@ -167,7 +166,7 @@ def draw_question(style: Style) -> Drawing:
 
 @glyph("questiondown", "¿")
 def draw_inverted_question(style: Style) -> Drawing:
-    return Drawing(inverted(question(style)))
+    return Drawing(inverted(style, question(style)))
 
 
 def quote_tail(style: Style, x: float) -> Contour:
@@ -234,7 +233,7 @@ def draw_straight_quotes(style: Style) -> Drawing:
 
 
 def dash(style: Style, width: float) -> Drawing:
-    middle = X_HEIGHT * 0.52
+    middle = style.x_height * 0.52
     half = style.hair * 0.5
     return Drawing([bar(0, middle - half, width, middle + half)])
 
@@ -502,7 +501,7 @@ def draw_ascii_circumflex(style: Style) -> Drawing:
 
 
 def guillemet(style: Style, x: float) -> list[Contour]:
-    contours = chevron(style, style.at(150, 180), style.at(150, 160), X_HEIGHT * 0.5)
+    contours = chevron(style, style.at(150, 180), style.at(150, 160), style.x_height * 0.5)
     return place(contours, x, 0)
 
 
@@ -660,7 +659,7 @@ def draw_cent(style: Style) -> Drawing:
         style,
         [
             *open_bowl(style, width),
-            bar(middle - half, X_HEIGHT - 30, middle + half, X_HEIGHT + 96),
+            bar(middle - half, style.x_height - 30, middle + half, style.x_height + 96),
             bar(middle - half, -96, middle + half, 30),
         ],
     )
@@ -711,7 +710,7 @@ def draw_euro(style: Style) -> Drawing:
     hair = style.cap_hair * 0.76
     bowl = [
         contour.map(lambda point: (offset + point[0] * scale, point[1]))
-        for contour in draw_capital_c(Style(min(style.weight * 1.15, 850))).contours
+        for contour in draw_capital_c(style.heavier(1.15, limit=850)).contours
     ]
     end = style.at(390, 440)
     return tabular(
@@ -760,7 +759,7 @@ def ordinal(style: Style, contours: list[Contour], width: float) -> Drawing:
         contour.map(lambda point: (point[0] * SMALL_LETTER, point[1] * SMALL_LETTER))
         for contour in contours
     ]
-    lift = CAP_HEIGHT - X_HEIGHT * SMALL_LETTER
+    lift = CAP_HEIGHT - style.x_height * SMALL_LETTER
     underline = CAP_HEIGHT * 0.4
     return Drawing(
         [
@@ -770,19 +769,15 @@ def ordinal(style: Style, contours: list[Contour], width: float) -> Drawing:
     )
 
 
-def heavier(style: Style) -> Style:
-    return Style(min(style.weight * 1.35, 880))
-
-
 @glyph("ordfeminine", "ª")
 def draw_feminine_ordinal(style: Style) -> Drawing:
-    bold = heavier(style)
+    bold = style.heavier(1.35, limit=880)
     return ordinal(style, list(draw_lowercase_a(bold).contours), bold.at(410, 494))
 
 
 @glyph("ordmasculine", "º")
 def draw_masculine_ordinal(style: Style) -> Drawing:
-    bold = heavier(style)
+    bold = style.heavier(1.35, limit=880)
     return ordinal(style, list(draw_lowercase_o(bold).contours), bold.at(476, 556))
 
 
@@ -818,7 +813,7 @@ def draw_section(style: Style) -> Drawing:
     stem, hair = style.stem * 0.92, style.hair * 0.88
     bottom = -100
     height = (TOP - bottom + hair / 2) / 1.495
-    *upper_nodes, _ = double_curve_nodes(width, TOP - height, TOP, stem, hair)
+    *upper_nodes, _ = double_curve_nodes(style, width, TOP - height, TOP, stem, hair)
     upper = stroke(*upper_nodes)
     return Drawing([upper, half_turn(upper, (width / 2, (TOP + bottom) / 2))])
 

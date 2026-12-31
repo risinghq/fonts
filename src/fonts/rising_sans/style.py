@@ -1,39 +1,58 @@
 """The proportions every Rising Sans drawing starts from."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 from fonts.geometry import Contour, Edge, Node, polygon
+from fonts.rising_sans.recipe import Recipe
 from fonts.typeface import Drawing
 
 LIGHT, REGULAR, BLACK = 300, 400, 800
 
-X_HEIGHT = 520
 CAP_HEIGHT = 700
 ASCENDER = 750
 DESCENDER = -190
 OVERSHOOT = 10
 
-RISE = 0.16
-"""How far the top of a lowercase stem climbs for each unit of its width."""
-
 
 @dataclass(frozen=True)
 class Style:
     weight: float
+    recipe: Recipe
 
     def at(self, light: float, black: float) -> float:
         """A length that grows evenly from the light master to the black one."""
         return light + (black - light) * (self.weight - LIGHT) / (BLACK - LIGHT)
 
+    def heavier(self, factor: float, limit: float) -> "Style":
+        """This style at a greater weight, for a drawing that will be scaled down."""
+        return replace(self, weight=min(self.weight * factor, limit))
+
+    def _upright(self, light: float, black: float) -> float:
+        """A stem's thickness before the drawing is widened, which would thicken it."""
+        return self.at(light, black) * self.recipe.stem / self.recipe.width
+
+    def opened(self, fraction: float) -> float:
+        """The height of a curve's end, moved away from the letter's middle."""
+        away = 1 if fraction > 0.5 else -1
+        return fraction + away * self.recipe.aperture / 100
+
+    @property
+    def x_height(self) -> float:
+        return self.recipe.x_height
+
+    @property
+    def x_top(self) -> float:
+        return self.x_height + OVERSHOOT
+
     @property
     def stem(self) -> float:
-        return self.at(62, 156)
+        return self._upright(62, 156)
 
     @property
     def hair(self) -> float:
-        return self.at(54, 118)
+        return self.at(54, 118) * self.recipe.hair / 100
 
     @property
     def joint(self) -> float:
@@ -42,11 +61,11 @@ class Style:
 
     @property
     def cap_stem(self) -> float:
-        return self.at(67, 168)
+        return self._upright(67, 168)
 
     @property
     def cap_hair(self) -> float:
-        return self.at(58, 126)
+        return self.at(58, 126) * self.recipe.hair / 100
 
 
 GLYPHS: dict[str, Callable[[Style], Drawing]] = {}
@@ -67,10 +86,11 @@ def glyph(name: str, character: str | None = None):
     return register
 
 
-def rising_stem(left: float, bottom: float, width: float, top: float) -> Contour:
+def rising_stem(style: Style, left: float, bottom: float, width: float, top: float) -> Contour:
     """A stem whose top climbs to the right and reaches `top` there."""
     right = left + width
-    return polygon((left, bottom), (right, bottom), (right, top), (left, top - width * RISE))
+    climb = width * style.recipe.rise / 100
+    return polygon((left, bottom), (right, bottom), (right, top), (left, top - climb))
 
 
 outer = partial(Node, edge=Edge.RIGHT)

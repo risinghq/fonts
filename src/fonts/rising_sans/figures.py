@@ -217,10 +217,9 @@ SMALL_FIGURES = {"one": "¹", "two": "²", "three": "³", "four": None}
 
 def small_figure(style: Style, name: str) -> list[Contour]:
     """A figure drawn heavier, then scaled, so its strokes match the full size."""
-    heavier = Style(min(style.weight * 1.45, 900))
     return [
         contour.map(lambda point: (point[0] * SMALL, point[1] * SMALL))
-        for contour in GLYPHS[name](heavier).contours
+        for contour in GLYPHS[name](style.heavier(1.45, limit=900)).contours
     ]
 
 

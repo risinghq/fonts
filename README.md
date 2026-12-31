@@ -4,7 +4,13 @@ Draw, build and proof our own typefaces from code.
 
 The first is **Rising Sans**, a variable sans from Light 300 to ExtraBold 800.
 It covers Latin-1, so Spanish is complete, plus typographic punctuation and
-arrows. It is version 0.1 and still being drawn.
+arrows. It is version 0.2 and still being drawn.
+
+It has two drawings. The text one, for 16 px and below, is wider, taller and
+looser so it reads easily. The display one, for 40 px and above, is tighter.
+Browsers blend them by size, through the `opsz` axis.
+
+Try it, tune it and download it at [fonts.rising.sh](https://fonts.rising.sh).
 
 ## Start
 
@@ -24,6 +30,8 @@ Open `build/proof.html`. The page holds the font, so the file can be sent alone.
 | `fonts check`                     | Builds, then reports every defect it finds        |
 | `fonts proof --since old.ttf`     | Writes the proof page, with each changed glyph    |
 | `fonts show 'Ñandú' --weight 400` | Draws text to `build/show.png`                    |
+| `fonts build --change width=4`    | Builds a custom cut from changed recipe values    |
+| `fonts lab FOLDER`                | Writes the files fonts.rising.sh serves           |
 
 Run each with `uv run`. `mise run check` runs the linter, the types and the
 tests, which include every font check.
@@ -35,5 +43,6 @@ tests, which include every font check.
 3. Look at it: `uv run fonts show 'aeo' --weight 300 800`.
 4. Compare: `uv run fonts proof --since /tmp/before.ttf`.
 
-[docs/drawing.md](docs/drawing.md) explains strokes, weights and accents.
-[ARCHITECTURE.md](ARCHITECTURE.md) explains how a drawing becomes a font.
+[docs/recipe.md](docs/recipe.md) explains the values that shape every letter,
+the two drawings and the lab. [docs/drawing.md](docs/drawing.md) explains
+strokes, weights and accents. [ARCHITECTURE.md](ARCHITECTURE.md) explains how a drawing becomes a font.
