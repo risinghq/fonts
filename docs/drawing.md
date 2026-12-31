@@ -43,7 +43,9 @@ end.
 Two nodes joined by a curve need different headings. Put a node at each extreme
 of a curve, where it runs flat or upright.
 
-Strokes may overlap. Rasterizers fill the union.
+Strokes may overlap. Rasterizers fill the union. Strokes that only touch leave a
+hairline between them in a browser, so push one into the other. `fonts check`
+lists the places it finds under `seams`.
 
 ## Spacing
 

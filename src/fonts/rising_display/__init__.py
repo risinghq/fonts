@@ -53,7 +53,18 @@ NAMED_WEIGHTS = {"Bold": BOLD, "ExtraBold": 800, "Black": BLACK}
 BORROWED_WEIGHT = 800
 BORROWED_WIDTH = 80
 
-DENSE = ("percent", "ampersand", "ae", "oe", "AE", "OE", "eth", "section", "germandbls")
+DENSE = (
+    "percent",
+    "plusminus",
+    "ampersand",
+    "ae",
+    "oe",
+    "AE",
+    "OE",
+    "eth",
+    "section",
+    "germandbls",
+)
 """Borrowed glyphs whose counters close at full thickness."""
 
 DENSE_THICKNESS = (1, 0.76)

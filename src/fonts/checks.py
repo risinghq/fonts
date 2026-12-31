@@ -6,12 +6,13 @@ from pathlib import Path
 import ots
 from fontTools.pens.areaPen import AreaPen
 from fontTools.pens.boundsPen import BoundsPen
-from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.recordingPen import DecomposingRecordingPen, RecordingPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables.ttProgram import Program
 from fontTools.varLib.instancer import instantiateVariableFont
 
 from fonts.render import Shaper
+from fonts.seams import seams
 from fonts.typeface import Typeface
 
 LATIN_1 = [*range(0x20, 0x7F), *range(0xA0, 0x100)]
@@ -62,6 +63,21 @@ def check_outlines(typeface: Typeface, path: Path) -> Iterator[str]:
                     getattr(area, operator)(*points)
                 if abs(area.value) < TINIEST_CONTOUR:
                     yield f"{name} at {place}: a contour encloses almost nothing"
+
+
+def check_seams(typeface: Typeface, path: Path) -> Iterator[str]:
+    for place, location in _places(typeface).items():
+        glyphs = TTFont(path).getGlyphSet(location=location)
+        for name in glyphs:
+            recording = DecomposingRecordingPen(glyphs)
+            glyphs[name].draw(recording)
+            contours = []
+            for commands in _split_contours(recording.value):
+                contour = RecordingPen()
+                contour.value = commands
+                contours.append(contour)
+            for x, y in seams(contours):
+                yield f"{name} at {place}: two shapes only touch near {x:.0f}, {y:.0f}"
 
 
 def _split_contours(value: list) -> Iterator[list]:
@@ -180,6 +196,7 @@ CHECKS: dict[str, Check] = {
     "sanitizer": check_sanitizer,
     "coverage": check_coverage,
     "outlines": check_outlines,
+    "seams": check_seams,
     "heights": check_heights,
     "line room": check_line_room,
     "figures": check_figures,

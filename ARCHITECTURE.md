@@ -15,6 +15,7 @@ rising_sans/  ->  typeface.py  ->  spacing.py  ->  compiler.py  ->  build/*.ufo
 | `rising_sans/` | The drawings, proportions, kerning groups and features |
 | `rising_display/` | The condensed face for titles, and its hand-set sides |
 | `spacing.py`   | Side bearings and kerning, measured from the shapes    |
+| `seams.py`     | Edges where shapes touch but do not overlap            |
 | `compiler.py`  | The UFO masters and the binary fonts                   |
 | `render.py`    | Shaping and drawing text with a built font             |
 | `checks.py`    | Findings about a built font                            |

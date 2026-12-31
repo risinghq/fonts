@@ -1,5 +1,7 @@
 """Punctuation, currency, mathematics and arrows."""
 
+import math
+
 from fonts.geometry import (
     EAST,
     NORTH,
@@ -391,7 +393,8 @@ def draw_equal(style: Style) -> Drawing:
 
 @glyph("plusminus", "±")
 def draw_plus_minus(style: Style) -> Drawing:
-    return tabular(style, [*plus(style, MATH_AXIS + 50), math_bar(style, style.hair / 2)])
+    lift = style.at(50, 84)
+    return tabular(style, [*plus(style, MATH_AXIS + lift), math_bar(style, style.hair / 2)])
 
 
 @glyph("multiply", "×")
@@ -425,10 +428,17 @@ def draw_divide(style: Style) -> Drawing:
 
 def chevron(style: Style, width: float, reach: float, middle: float) -> list[Contour]:
     """An angle that points left, its tip at x = 0."""
-    half = style.hair * 0.72
+    tip = style.hair * 0.72
+    half = style.hair * math.hypot(width - tip, reach) / reach / 2
     return [
-        diagonal((half, middle), (width, middle + reach), style.hair),
-        diagonal((half, middle), (width, middle - reach), style.hair),
+        polygon(
+            (tip - half, middle),
+            (width - half, middle - reach),
+            (width + half, middle - reach),
+            (tip + half, middle),
+            (width + half, middle + reach),
+            (width - half, middle + reach),
+        )
     ]
 
 

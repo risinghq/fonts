@@ -234,7 +234,7 @@ def draw_x(style: Style) -> Drawing:
 def draw_y(style: Style) -> Drawing:
     width, stem, fork = style.cap_width * 1.1, style.cap_stem, CAP_HEIGHT * 0.36
     branches = [(x, fork + y) for x, y in wedge(width, CAP_HEIGHT - fork, stem * 1.06, stem)]
-    return Drawing([polygon(*branches), bar((width - stem) / 2, 0, (width + stem) / 2, fork + 1)])
+    return Drawing([polygon(*branches), bar((width - stem) / 2, 0, (width + stem) / 2, fork + 20)])
 
 
 @glyph("Z", "Z")
