@@ -13,22 +13,73 @@ BOTTOM = -OVERSHOOT
 LEVEL = 180
 """The cut of a curve's end. Every open curve of this face ends level."""
 
+TITLE_WIDTHS = {
+    **dict.fromkeys("tkvy", 95),
+    "a": 99,
+    "c": 103,
+    "f": 88,
+    "r": 96,
+    "s": 102,
+}
+
+TEXT_WIDTHS = {
+    **dict.fromkeys("bdgpq", 98),
+    **dict.fromkeys("vy", 106),
+    **dict.fromkeys("OQ", 93),
+    **dict.fromkeys("EF", 108),
+    **dict.fromkeys("JL", 110),
+    "a": 105,
+    "c": 109,
+    "e": 103,
+    "f": 102,
+    "k": 102,
+    "m": 93,
+    "o": 99,
+    "r": 110,
+    "s": 115,
+    "t": 112,
+    "w": 95,
+    "x": 109,
+    "z": 112,
+    "B": 103,
+    "C": 96,
+    "G": 95,
+    "M": 95,
+    "N": 97,
+    "P": 105,
+    "S": 106,
+    "T": 103,
+    "W": 94,
+    "Z": 105,
+}
+"""Narrow letters grow and wide ones shrink, so small text keeps an even beat."""
+
 DISPLAY = Recipe(
-    x_height=516,
+    x_height=512,
     stem=107,
     hair=106,
     width=96,
-    spacing=0,
+    spacing=-8,
     word_space=0,
     aperture=0,
     squareness=59,
     rise=0,
     square_dots=True,
-    figure_space=-26,
+    figure_space=-40,
+    letter_widths=TITLE_WIDTHS,
 )
 
 TEXT = replace(
-    DISPLAY, x_height=540, stem=112, hair=110, width=98, spacing=11, word_space=20, aperture=1
+    DISPLAY,
+    x_height=540,
+    stem=112,
+    hair=110,
+    width=98,
+    spacing=7,
+    word_space=18,
+    aperture=1,
+    figure_space=-26,
+    letter_widths=TEXT_WIDTHS,
 )
 
 GLYPHS: dict[str, Callable[[Style], Drawing]] = {}
@@ -51,13 +102,13 @@ def stem(style: Style, left: float, bottom: float, top: float) -> Contour:
 
 
 def _spring(style: Style) -> Joint:
-    """Where a round stroke leaves a stem at the left: thin, and lower on its inside."""
+    """Where a round stroke leaves a stem at the left, lower on its inside."""
     inside = style.stem * 0.88
     return Joint(
-        (inside, style.x_height * style.at(0.86, 0.9)),
-        (inside, style.x_height * style.at(0.7, 0.68)),
+        (inside, style.x_height * style.at(0.87, 0.9)),
+        (inside, style.x_height * style.at(0.67, 0.665)),
         48,
-        76,
+        72,
     )
 
 

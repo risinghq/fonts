@@ -1,7 +1,7 @@
 """The design decisions of Rising Sans, as numbers that can be turned."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 
 
 @dataclass(frozen=True)
@@ -28,10 +28,12 @@ class Recipe:
     """Whether dots are square, as in a neo-grotesque, or round."""
     figure_space: float = 0
     """Added to the width that all figures share."""
+    letter_widths: Mapping[str, float] = field(default_factory=dict[str, float])
+    """Width of single letters, in percent of what `width` gives them."""
 
     def changed(self, changes: Mapping[str, float]) -> "Recipe":
         """This recipe with an amount added to each named value."""
-        unknown = changes.keys() - {field.name for field in fields(self)}
+        unknown = changes.keys() - {item.name for item in fields(self)}
         if unknown:
             raise ValueError(f"not in the recipe: {', '.join(sorted(unknown))}")
         return replace(self, **{name: getattr(self, name) + by for name, by in changes.items()})
