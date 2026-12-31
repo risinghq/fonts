@@ -14,7 +14,8 @@ Try it, tune it and download it at [fonts.rising.sh](https://fonts.rising.sh).
 
 The second is **Rising Display**, the neo-grotesque of the RisingHQ sites and their
 documentation. It has the same weights, sizes and characters. Its stems are
-level, its curves end level and its dots are square. It is version 0.2.
+level, its curves end level and its dots are square. In small text its letters
+have nearly one width, and titles are set closer. It is version 0.3.
 
 ## Start
 

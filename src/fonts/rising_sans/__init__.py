@@ -98,7 +98,16 @@ def _finish(drawing: Drawing, recipe: Recipe) -> Drawing:
     )
 
 
-type Glyphs = Mapping[str, Callable[[Style], Drawing]]
+type Draw = Callable[[Style], Drawing]
+type Glyphs = Mapping[str, Draw]
+
+
+def _draw(name: str, draw: Draw, style: Style) -> Drawing:
+    """Draw a letter at the width its recipe gives it. Its stems keep their thickness."""
+    recipe = style.recipe
+    if name in recipe.letter_widths:
+        recipe = replace(recipe, width=recipe.width * recipe.letter_widths[name] / 100)
+    return _finish(draw(replace(style, recipe=recipe)), recipe)
 
 
 def _master(name: str, location: Location, recipe: Recipe, glyphs: Glyphs = GLYPHS) -> Master:
@@ -112,7 +121,7 @@ def _master(name: str, location: Location, recipe: Recipe, glyphs: Glyphs = GLYP
             depth=style.at(76, 62),
             least_bearing=max(0, style.at(16, 8) + recipe.spacing),
         ),
-        glyphs={glyph: _finish(draw(style), recipe) for glyph, draw in glyphs.items()},
+        glyphs={glyph: _draw(glyph, draw, style) for glyph, draw in glyphs.items()},
     )
 
 
