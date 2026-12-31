@@ -3,13 +3,15 @@
 import argparse
 import sys
 from pathlib import Path
+from statistics import mean, median
 
 from fonts.checks import run_checks
 from fonts.compare import compare
 from fonts.compiler import write_font
 from fonts.lab import write_lab
 from fonts.proof import build_proof
-from fonts.recreate.study import STUDIES
+from fonts.recreate.sides import CASES, score_spacing
+from fonts.recreate.study import STUDIES, Study
 from fonts.recreate.study import run as run_study
 from fonts.render import render_lines
 from fonts.rising_sans import DISPLAY_SIZE, TEXT_SIZE, rising_sans, rising_sans_lab
@@ -73,7 +75,20 @@ def recreate(arguments: argparse.Namespace) -> int:
             f"{result.glyph:5} {result.weight:7g} {result.score.mean:6.2f}"
             f" {result.score.worst:6.1f} {result.advance_error:+8.1f}"
         )
+    if STUDIES[arguments.study].spaced_by_shape:
+        print_spacing(STUDIES[arguments.study], arguments.reference)
     return 0
+
+
+def print_spacing(study: Study, reference: Path) -> None:
+    print("\nletters    weight   mean  median  set by hand")
+    for case in CASES:
+        for weight in (study.lightest, study.heaviest):
+            found = score_spacing(reference, case, {"wght": weight})
+            print(
+                f"{case:9} {weight:7g} {mean(found.distances):6.1f}"
+                f" {median(found.distances):7.1f}  {' '.join(found.worst(5))}"
+            )
 
 
 def parse_change(word: str) -> tuple[str, float]:

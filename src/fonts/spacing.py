@@ -66,14 +66,25 @@ def measure(contours: Iterable[Contour]) -> Profile:
     return Profile(left, right)
 
 
-def _rows(profile: Profile) -> range:
-    """The rows between the glyph's lowest and highest ink."""
+def _rows(profile: Profile, rule: SpacingRule) -> range:
+    """The rows a side is measured on."""
+    if rule.band is not None:
+        return range(int(rule.band // SCANLINE_STEP) + 1)
     return range(min(profile.left), max(profile.left) + 1)
 
 
 def _bearing(distances: list[float], rule: SpacingRule) -> float:
     white = sum(min(distance, rule.depth) for distance in distances) / len(distances)
-    return max(rule.least_bearing, rule.stem_bearing - white)
+    return max(rule.least_bearing, rule.stem_bearing - rule.share * white)
+
+
+def side_bearings(profile: Profile, rule: SpacingRule) -> tuple[float, float]:
+    """The white the rule gives a shape on its left and on its right."""
+    leftmost, rightmost = min(profile.left.values()), max(profile.right.values())
+    rows = _rows(profile, rule)
+    left = [profile.left.get(row, float("inf")) - leftmost for row in rows]
+    right = [rightmost - profile.right.get(row, float("-inf")) for row in rows]
+    return _bearing(left, rule), _bearing(right, rule)
 
 
 def _space_by_shape(
@@ -81,16 +92,16 @@ def _space_by_shape(
 ) -> tuple[float, float]:
     """The shift and the advance that give a shape its own white on both sides."""
     profile = measure(contours)
-    leftmost, rightmost = min(profile.left.values()), max(profile.right.values())
-
-    left = [profile.left.get(row, float("inf")) - leftmost for row in _rows(profile)]
-    right = [rightmost - profile.right.get(row, float("-inf")) for row in _rows(profile)]
+    left, right = side_bearings(profile, rule)
+    start, end = min(profile.left.values()), max(profile.right.values())
 
     # A scanline can miss a sharp tip, so a side set by hand starts at the true edge.
     edges = [x for contour in contours for x, _ in contour.flatten()]
-    shift = _bearing(left, rule) - leftmost if by_hand.left is None else by_hand.left - min(edges)
-    end = rightmost + _bearing(right, rule) if by_hand.right is None else max(edges) + by_hand.right
-    return shift, shift + end
+    if by_hand.left is not None:
+        left, start = by_hand.left, min(edges)
+    if by_hand.right is not None:
+        right, end = by_hand.right, max(edges)
+    return left - start, left - start + end + right
 
 
 def _space(name: str, master: Master, spaced: dict[str, SpacedGlyph]) -> SpacedGlyph:

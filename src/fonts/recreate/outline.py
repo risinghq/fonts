@@ -141,10 +141,14 @@ def units_per_em(font: TTFont) -> int:
     return font["head"].unitsPerEm  # pyright: ignore[reportAttributeAccessIssue]
 
 
+def read_contours(glyphs, name: str, scale: float) -> list[Contour]:
+    pen = _ContourPen(glyphs, scale)
+    glyphs[name].draw(pen)
+    return pen.contours
+
+
 def read_glyph(path: Path, name: str, location: Location) -> Target:
     font = TTFont(path)
     glyphs = font.getGlyphSet(location=dict(location))
     scale = 1000 / units_per_em(font)
-    pen = _ContourPen(glyphs, scale)
-    glyphs[name].draw(pen)
-    return Target(outline(pen.contours, pieces=8), glyphs[name].width * scale)
+    return Target(outline(read_contours(glyphs, name, scale), pieces=8), glyphs[name].width * scale)
