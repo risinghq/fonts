@@ -23,7 +23,11 @@ the built file. The weight between the two masters is scored but never fitted.
 `build/study/` gets the font and a sheet of overlays: red is ink the recreation
 lacks, blue is ink it adds.
 
-Advances come from the target, so the score says nothing about our spacing rule.
+Advances come from the target, so that score says nothing about our spacing
+rule. A second table does, for Inter: it spaces the font's own letters with our
+rule and prints how far each side lands from the original. Each case and weight
+gets the rule that fits it best. The letters it names need their sides set by
+hand.
 
 ## What it found
 
@@ -34,5 +38,12 @@ Advances come from the target, so the score says nothing about our spacing rule.
 | Weights were spread evenly, which made SemiBold wrong   | `Axis.bends`                        |
 | A side could not be set by hand                         | `Spacing(left=..., right=...)`      |
 | A monospaced font did not say it was one                | The compiler sets it from the widths |
-| The measured rule is about 6 units off Inter's own sides | Open: set `j`, `t`, `z`, `f` by hand |
-| Joins and heavy stroke ends still miss by 10 to 20 units | Open                                |
+| A stroke's end was as thick as its crown                 | Its own thickness in each sketch     |
+| Tails and ascenders loosened a letter's sides            | `SpacingRule.band` and `share`       |
+| The rule misses diagonals, `j`, `t` and `z` by 15 or more | Open: set those sides by hand        |
+| Inter's Black `a`, `R`, `s` miss by 11 to 20 units in one spot | Open                            |
+| Lilex's `g` and `r` miss by 12 to 21 units in one spot    | Open                                 |
+
+A fit only finds the nearest answer. `n` missed its join by 30 units until the
+sketch started from a thin, splayed joint. When one spot stays wrong, change the
+starting numbers before you add a number.

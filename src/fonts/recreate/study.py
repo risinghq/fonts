@@ -52,6 +52,8 @@ class Study:
     """Glyph names by character."""
     extras: Extras = field(default=lambda _: {})
     features: str = ""
+    spaced_by_shape: bool = True
+    """False for a monospaced font, whose sides follow from the fixed advance."""
 
 
 @dataclass(frozen=True)
@@ -174,6 +176,7 @@ LILEX = Study(
     },
     extras=slab_mono.code_glyphs,
     features=slab_mono.CODE_FEATURES,
+    spaced_by_shape=False,
 )
 
 STUDIES = {"inter": INTER, "lilex": LILEX}

@@ -25,9 +25,9 @@ def n(
     stem=88.0,
     top=546.0,
     neck=85.0,
-    joint_y=350.0,
-    joint=60.0,
-    lean=70.0,
+    joint_y=187.0,
+    joint=28.0,
+    lean=94.0,
     crown=320.0,
     crown_top=553.0,
     hair=79.0,
@@ -35,13 +35,33 @@ def n(
     shoulder=347.0,
     rise=0.59,
     fall=0.59,
+    joint_splay=5.0,
+    crown_cut=90.0,
+    rise_counter=0.59,
+    fall_counter=0.59,
 ) -> list[Contour]:
     return [
         bar(left, 0, left + stem, joint_y),
         bar(left, 0, left + neck, top),
         stroke(
-            outer_clockwise(left + stem / 2, joint_y, lean, joint, tension=rise),
-            outer_clockwise(crown, crown_top, EAST, hair, tension=fall),
+            outer_clockwise(
+                left + stem / 2,
+                joint_y,
+                lean,
+                joint,
+                splay=joint_splay,
+                tension=rise,
+                other_tension=rise_counter,
+            ),
+            outer_clockwise(
+                crown,
+                crown_top,
+                EAST,
+                hair,
+                cut=crown_cut,
+                tension=fall,
+                other_tension=fall_counter,
+            ),
             outer_clockwise(right, shoulder, SOUTH, stem, straight=True),
             outer_clockwise(right, 0, SOUTH, stem),
         ),
@@ -60,6 +80,7 @@ def a(
     crown=280.0,
     top=553.0,
     hair=77.0,
+    end=77.0,
     right=484.0,
     shoulder=360.0,
     stem=88.0,
@@ -90,7 +111,7 @@ def a(
                 end_x,
                 end_y,
                 end_heading,
-                hair,
+                end,
                 cut=end_cut,
                 splay=end_splay,
                 tension=curve,
@@ -121,6 +142,7 @@ def e(
     bottom=-12.0,
     stem=89.0,
     hair=78.0,
+    end=78.0,
     crown=296.0,
     middle=269.0,
     shelf=243.0,
@@ -146,7 +168,7 @@ def e(
             outer(
                 belly, bottom, EAST, hair, cut=belly_cut, tension=curve, other_tension=end_counter
             ),
-            outer(end_x, end_y, end_heading, hair, cut=end_cut, splay=end_splay),
+            outer(end_x, end_y, end_heading, end, cut=end_cut, splay=end_splay),
         ),
         bar(left + stem / 2, shelf, right - stem / 2, shelf + bar_height),
     ]
@@ -160,6 +182,8 @@ def _double_curve(
     crown: float,
     top: float,
     hair: float,
+    right_end: float,
+    left_end: float,
     left: float,
     upper: float,
     stem: float,
@@ -189,7 +213,7 @@ def _double_curve(
                 right_end_x,
                 right_end_y,
                 right_heading,
-                hair,
+                right_end,
                 cut=right_cut,
                 splay=right_splay,
                 tension=curve,
@@ -203,7 +227,7 @@ def _double_curve(
                 belly, bottom, WEST, hair, cut=belly_cut, tension=curve, other_tension=end_counter
             ),
             outer_clockwise(
-                left_end_x, left_end_y, left_heading, hair, cut=left_cut, splay=left_splay
+                left_end_x, left_end_y, left_heading, left_end, cut=left_cut, splay=left_splay
             ),
         )
     ]
@@ -217,6 +241,8 @@ def s(
     crown=271.0,
     top=553.0,
     hair=76.0,
+    right_end=76.0,
+    left_end=76.0,
     left=69.0,
     upper=394.0,
     stem=90.0,
@@ -251,6 +277,8 @@ def S(
     crown=327.0,
     top=737.0,
     hair=83.0,
+    right_end=83.0,
+    left_end=83.0,
     left=77.0,
     upper=533.0,
     stem=90.0,
@@ -296,6 +324,7 @@ def g(
     hook=298.0,
     hook_bottom=-216.0,
     hook_hair=77.0,
+    end=77.0,
     end_x=74.0,
     end_y=-104.0,
     end_heading=125.0,
@@ -339,7 +368,7 @@ def g(
                 tension=curve,
                 other_tension=end_counter,
             ),
-            outer_clockwise(end_x, end_y, end_heading, hook_hair, cut=end_cut, splay=end_splay),
+            outer_clockwise(end_x, end_y, end_heading, end, cut=end_cut, splay=end_splay),
         ),
     ]
 
@@ -357,14 +386,16 @@ def R(
     hip=380.0,
     foot=560.0,
     leg=94.0,
+    curve=0.59,
+    counter=0.59,
 ) -> list[Contour]:
     inside_stem = left + stem / 2
     return [
         bar(left, 0, left + stem, top),
         stroke(
             outer_clockwise(inside_stem, top, EAST, hair, straight=True),
-            outer_clockwise(lobe, top, EAST, hair),
-            outer_clockwise(right, middle, SOUTH, side),
+            outer_clockwise(lobe, top, EAST, hair, tension=curve, other_tension=counter),
+            outer_clockwise(right, middle, SOUTH, side, tension=curve, other_tension=counter),
             outer_clockwise(lobe, waist, WEST, hair, straight=True),
             outer_clockwise(inside_stem, waist, WEST, hair),
         ),
@@ -380,6 +411,7 @@ def two(
     crown=304.0,
     top=737.0,
     hair=80.0,
+    end=80.0,
     right=526.0,
     side=88.0,
     shoulder=534.0,
@@ -406,7 +438,7 @@ def two(
                 end_x,
                 end_y,
                 end_heading,
-                hair,
+                end,
                 cut=end_cut,
                 splay=end_splay,
                 tension=curve,

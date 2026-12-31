@@ -11,7 +11,16 @@ from fonts.recreate.fit import fit, score
 from fonts.recreate.outline import outline, read_glyph
 from fonts.recreate.study import NO_KERNING, UNUSED_RULE
 from fonts.render import Shaper
-from fonts.typeface import Axis, Drawing, Master, Spacing, Typeface, VerticalMetrics
+from fonts.spacing import measure, side_bearings
+from fonts.typeface import (
+    Axis,
+    Drawing,
+    Master,
+    Spacing,
+    SpacingRule,
+    Typeface,
+    VerticalMetrics,
+)
 
 
 def box(left: float = 0, right: float = 100) -> list[Contour]:
@@ -56,6 +65,22 @@ def test_a_shape_moved_sideways_scores_the_distance_on_its_upright_edges() -> No
 def test_an_edge_buried_in_other_ink_does_not_count() -> None:
     halves = [*box(0, 60), *box(40, 100)]
     assert score(outline(halves), outline(box())).worst == pytest.approx(0, abs=0.01)
+
+
+def test_a_tail_below_the_band_does_not_change_a_letters_sides() -> None:
+    rule = SpacingRule(stem_bearing=80, depth=60, least_bearing=0, band=500)
+    stem, tail = bar(0, 0, 100, 500), bar(0, -200, 40, 0)
+
+    assert side_bearings(measure([stem, tail]), rule) == pytest.approx((80, 80))
+    whole_height = replace(rule, band=None)
+    assert side_bearings(measure([stem, tail]), whole_height)[1] < 70
+
+
+def test_only_a_share_of_the_white_comes_off_a_side() -> None:
+    rule = SpacingRule(stem_bearing=80, depth=60, least_bearing=0, share=0.5)
+    foot_and_stem = measure([bar(0, 0, 100, 250), bar(0, 250, 40, 500)])
+    full = side_bearings(foot_and_stem, replace(rule, share=1))[1]
+    assert 80 - side_bearings(foot_and_stem, rule)[1] == pytest.approx((80 - full) / 2)
 
 
 def test_a_fit_finds_the_numbers_a_shape_was_drawn_with() -> None:

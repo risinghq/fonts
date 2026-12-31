@@ -54,11 +54,18 @@ class VerticalMetrics:
 
 @dataclass(frozen=True)
 class SpacingRule:
-    """The white beside a straight stem, and how deep a side is measured."""
+    """The white beside a straight stem, and how a side's own white shortens it.
+
+    White counts up to `depth` from the letter's edge, and `share` of it comes off
+    the stem's bearing. It is measured from the baseline up to `band`, or over the
+    letter's whole height without one.
+    """
 
     stem_bearing: float
     depth: float
     least_bearing: float
+    share: float = 1
+    band: float | None = None
 
 
 @dataclass(frozen=True)
