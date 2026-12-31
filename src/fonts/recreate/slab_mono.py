@@ -5,10 +5,12 @@ from typing import TypedDict
 
 from fonts.geometry import (
     EAST,
+    NORTH,
     SOUTH,
     WEST,
     Contour,
     Edge,
+    Joint,
     Node,
     bar,
     ellipse,
@@ -16,7 +18,6 @@ from fonts.geometry import (
     rounded_box,
     stroke,
 )
-from fonts.typeface import Drawing, Spacing
 
 outer = partial(Node, edge=Edge.RIGHT)
 outer_clockwise = partial(Node, edge=Edge.LEFT)
@@ -78,14 +79,13 @@ def r(
     top=516.0,
     slab=68.0,
     slab_left=77.0,
-    joint_y=290.0,
-    joint=40.0,
-    joint_heading=82.0,
-    joint_splay=0.0,
+    crotch=370.0,
+    crotch_heading=78.0,
+    counter_side=235.0,
     arm=475.0,
+    counter_arm=440.0,
     arm_right=559.0,
     hair=80.0,
-    arm_cut=90.0,
     curve=0.59,
     counter=0.59,
 ) -> list[Contour]:
@@ -94,17 +94,15 @@ def r(
         bar(stem_left, 0, stem_right, top - slab / 2),
         bar(slab_left, top - slab, stem_right, top),
         stroke(
-            Node(
-                stem_right,
-                joint_y,
-                joint_heading,
-                joint,
-                Edge.RIGHT,
-                splay=joint_splay,
-                tension=counter,
-                other_tension=curve,
+            Joint(
+                (stem_right, crotch),
+                (stem_right, counter_side),
+                crotch_heading,
+                NORTH,
+                left_tension=curve,
+                right_tension=counter,
             ),
-            outer_clockwise(arm, top, EAST, hair, cut=arm_cut, straight=True),
+            Joint((arm, top), (counter_arm, top - hair), EAST, EAST, straight=True),
             outer_clockwise(arm_right, top, EAST, hair),
         ),
     ]
@@ -211,18 +209,26 @@ def g(
     counter=0.57,
     ear_x=399.0,
     ear_width=41.0,
-    ear_y=500.0,
     ear_turn=461.0,
     ear_top=586.0,
     ear_right=556.0,
     ear=70.0,
-    link_top_x=198.0,
-    link_top_y=190.0,
+    neck_x=248.0,
+    neck_y=176.0,
+    neck_heading=190.0,
+    nape_x=198.0,
+    nape_y=190.0,
+    nape_heading=195.0,
     link_left=105.0,
-    link_y=98.0,
+    link_y=105.0,
     link_side=69.0,
-    link_top_hair=50.0,
-    link_heading=200.0,
+    link_curve=0.59,
+    link_counter=0.59,
+    waist=151.0,
+    waist_top=27.0,
+    waist_top_heading=-25.0,
+    waist_bottom=15.0,
+    waist_bottom_heading=15.0,
     loop_top=79.0,
     loop_hair=74.0,
     loop_left=257.0,
@@ -232,13 +238,18 @@ def g(
     loop_side=75.0,
     loop_bottom=-212.0,
     belly=300.0,
+    belly_counter=338.0,
+    belly_end=299.0,
+    belly_counter_end=260.0,
     belly_hair=64.0,
     loop_x=67.0,
     left_y=-84.0,
     left_side=76.0,
     close_x=195.0,
-    close_y=30.0,
+    loop_curve=0.59,
+    loop_counter=0.59,
 ) -> list[Contour]:
+    turning: Turning = {"tension": loop_curve, "other_tension": loop_counter}
     bowl_counter = rounded_box(
         left + side, bowl_bottom + hair, right - side, top - hair, turn_x, turn_y, counter
     )
@@ -246,62 +257,137 @@ def g(
         ellipse(left, bowl_bottom, right, top, curve),
         bowl_counter.cut_out(),
         stroke(
-            outer_clockwise(ear_x, ear_y, 90, ear_width),
-            outer_clockwise(ear_turn, ear_top, EAST, ear, straight=True),
+            outer_clockwise(ear_x, top - 2 * hair, NORTH, ear_width, straight=True),
+            outer_clockwise(ear_x, ear_top - ear, NORTH, ear_width),
+            Joint(
+                (ear_turn, ear_top),
+                (ear_x + ear_width, ear_top - ear),
+                EAST,
+                EAST,
+                straight=True,
+            ),
             outer_clockwise(ear_right, ear_top, EAST, ear),
         ),
         stroke(
-            outer(link_top_x, link_top_y, link_heading, link_top_hair),
-            outer(link_left, link_y, SOUTH, link_side),
-            outer(loop_left, loop_top - loop_hair, EAST, loop_hair, straight=True),
-            Node(loop_right_turn, loop_top, EAST, loop_hair, Edge.LEFT),
-            outer_clockwise(loop_right, loop_y, SOUTH, loop_side),
-            outer_clockwise(belly, loop_bottom, WEST, belly_hair),
-            outer_clockwise(loop_x, left_y, 90, left_side),
-            outer_clockwise(close_x, close_y, EAST, 40),
+            Joint(
+                (neck_x, neck_y + hair / 2),
+                (nape_x, nape_y + hair / 2),
+                SOUTH,
+                SOUTH,
+                straight=True,
+            ),
+            Joint(
+                (neck_x, neck_y),
+                (nape_x, nape_y),
+                neck_heading,
+                nape_heading,
+                left_tension=link_counter,
+                right_tension=link_curve,
+            ),
+            outer(
+                link_left,
+                link_y,
+                SOUTH,
+                link_side,
+                tension=link_curve,
+                other_tension=link_counter,
+            ),
+            Joint((loop_left, loop_top), (waist, waist_top), EAST, waist_top_heading),
+        ),
+        bar(waist, loop_top - loop_hair, loop_right_turn, loop_top),
+        stroke(
+            outer_clockwise(loop_right_turn, loop_top, EAST, loop_hair, **turning),
+            outer_clockwise(loop_right, loop_y, SOUTH, loop_side, **turning),
+            Joint(
+                (belly, loop_bottom),
+                (belly_counter, loop_bottom + belly_hair),
+                WEST,
+                WEST,
+                straight=True,
+            ),
+            Joint(
+                (belly_end, loop_bottom),
+                (belly_counter_end, loop_bottom + belly_hair),
+                WEST,
+                WEST,
+                left_tension=loop_curve,
+                right_tension=loop_counter,
+            ),
+            outer_clockwise(loop_x, left_y, NORTH, left_side, **turning),
+            Joint(
+                (waist, waist_bottom),
+                (close_x, loop_top - loop_hair),
+                waist_bottom_heading,
+                waist_bottom_heading,
+            ),
         ),
     ]
 
 
-CELL = 600
+def hyphen(left=155.0, right=445.0, bottom=272.0, top=340.0) -> list[Contour]:
+    return [bar(left, bottom, right, top)]
+
+
+def greater(
+    left=85.0,
+    right=515.0,
+    inside=440.0,
+    middle=304.0,
+    tip=40.0,
+    crotch=4.0,
+    reach=289.0,
+    reach_inside=205.0,
+) -> list[Contour]:
+    upper = [(inside, crotch), (left, reach_inside), (left, reach), (right, tip)]
+    lower = [(x, -y) for x, y in reversed(upper)]
+    return [polygon(*((x, middle + y) for x, y in upper + lower))]
+
+
+def arrow_head(
+    shaft_left=-10.0,
+    shaft_right=299.0,
+    shaft=68.0,
+    tip=515.0,
+    middle=306.0,
+    crotch=396.0,
+    crotch_reach=30.0,
+    bend=346.0,
+    bend_reach=73.0,
+    barb=202.0,
+    barb_reach=313.0,
+    barb_inside=155.0,
+    barb_inside_reach=266.0,
+) -> list[Contour]:
+    upper = [
+        (shaft_left, shaft / 2),
+        (shaft_right, shaft / 2),
+        (crotch, crotch_reach),
+        (bend, bend_reach),
+        (barb_inside, barb_inside_reach),
+        (barb, barb_reach),
+    ]
+    lower = [(x, -y) for x, y in reversed(upper)]
+    return [polygon(*((x, middle + y) for x, y in [*upper, (tip, 0.0), *lower]))]
+
 
 CODE_FEATURES = """
 feature calt {
-    sub hyphen' greater by hyphen.start;
-    sub hyphen.start greater' by greater.arrow;
+    sub hyphen' greater by hyphen_start.seq;
+    sub hyphen_start.seq greater' by greater_hyphen_end.seq;
 } calt;
 """
-"""`->` keeps two glyphs, so a cursor can still stop between them. The first turns
-blank and the second draws the arrow back over it."""
+"""`->` keeps two glyphs, so a cursor can still stop between them. The first is a
+shaft that reaches into the next cell, and the second draws the rest."""
 
-
-def code_glyphs(heaviness: float) -> dict[str, Drawing]:
-    """The hyphen, the greater sign and the arrow they join into."""
-    middle, shaft = 258, 68 + 44 * heaviness
-    shaft_bottom, shaft_top = middle - shaft / 2, middle + shaft / 2
-
-    def chevron(left: float, tip: float, reach: float) -> list[Contour]:
-        return [
-            polygon(
-                (tip - shaft * 1.4, middle),
-                (tip, middle),
-                (left + shaft * 1.4, middle + side * reach),
-                (left, middle + side * reach),
-            )
-            for side in (1, -1)
-        ]
-
-    def cell(contours: list[Contour], left: float, right: float) -> Drawing:
-        return Drawing(contours, spacing=Spacing(left=left, right=CELL - right))
-
-    return {
-        "hyphen": cell([bar(130, shaft_bottom, 470, shaft_top)], 130, 470),
-        "greater": cell(chevron(90, 510, 220), 90, 510),
-        "hyphen.start": Drawing(spacing=Spacing(width=CELL)),
-        "greater.arrow": cell(
-            [bar(-560, shaft_bottom, 500, shaft_top), *chevron(270, 550, 230)], -560, 550
-        ),
-    }
-
-
-SKETCHES = {"i": i, "l": ell, "r": r, "zero": zero, "a": a, "g": g}
+SKETCHES = {
+    "i": i,
+    "l": ell,
+    "r": r,
+    "zero": zero,
+    "a": a,
+    "g": g,
+    "hyphen": hyphen,
+    "greater": greater,
+    "hyphen_start.seq": partial(hyphen, right=610.0),
+    "greater_hyphen_end.seq": arrow_head,
+}

@@ -1,3 +1,4 @@
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -5,17 +6,18 @@ import pytest
 from fontTools.ttLib import TTFont
 
 from fonts.compiler import write_font
-from fonts.geometry import Contour, bar, ring
+from fonts.geometry import EAST, NORTH, Contour, Joint, bar, ring, stroke
 from fonts.recreate import slab_mono
 from fonts.recreate.fit import fit, score
 from fonts.recreate.outline import outline, read_glyph
 from fonts.recreate.study import NO_KERNING, UNUSED_RULE
 from fonts.render import Shaper
-from fonts.spacing import measure, side_bearings
+from fonts.spacing import SpacedGlyph, measure, side_bearings, space_glyphs
 from fonts.typeface import (
     Axis,
     Drawing,
     Master,
+    SideOf,
     Spacing,
     SpacingRule,
     Typeface,
@@ -34,7 +36,11 @@ def mono() -> Typeface:
     def master(name: str, weight: float, stem: float) -> Master:
         blank = Drawing(spacing=Spacing(width=600))
         letter = Drawing(box(0, stem), spacing=Spacing(left=100, right=500 - stem))
-        glyphs = {".notdef": blank, "l": letter, **slab_mono.code_glyphs((weight - 400) / 300)}
+        code_glyphs = {
+            name: Drawing(slab_mono.SKETCHES[name](), spacing=Spacing(width=600))
+            for name in ("hyphen", "greater", "hyphen_start.seq", "greater_hyphen_end.seq")
+        }
+        glyphs = {".notdef": blank, "l": letter, **code_glyphs}
         metrics = VerticalMetrics(500, 700, 700, -200)
         return Master(name, {"wght": weight}, metrics, UNUSED_RULE, glyphs)
 
@@ -67,6 +73,44 @@ def test_an_edge_buried_in_other_ink_does_not_count() -> None:
     assert score(outline(halves), outline(box())).worst == pytest.approx(0, abs=0.01)
 
 
+def test_a_long_edge_that_runs_into_other_ink_is_not_blamed_for_it() -> None:
+    crossed = [bar(0, 0, 700, 100), bar(333, -300, 433, 400)]
+    cut_at_the_crossing = [
+        bar(0, 0, 333, 100),
+        bar(333, -300, 433, 400),
+        bar(433, 0, 700, 100),
+    ]
+    assert score(outline(crossed), outline(cut_at_the_crossing)).worst < 4
+
+
+def test_a_joint_puts_each_edge_of_a_stroke_where_it_is_told() -> None:
+    joint = Joint((100, 370), (100, 235), left_heading=75, right_heading=NORTH)
+    arm = Joint((300, 500), (280, 420), EAST, EAST)
+    points = stroke(joint, arm).flatten()
+    for edge in (*joint.edges, *arm.edges):
+        assert min(math.dist(edge, point) for point in points) < 0.01
+
+
+def space(**drawings: Drawing) -> dict[str, SpacedGlyph]:
+    rule = SpacingRule(stem_bearing=80, depth=60, least_bearing=0)
+    return space_glyphs(Master("Test", {}, VerticalMetrics(500, 700, 700, -200), rule, drawings))
+
+
+def test_a_side_follows_the_key_letter_it_copies() -> None:
+    sides = Spacing(left=SideOf("key", "right"), right=SideOf("key", "left", -4))
+    copy = Drawing(box(0, 200), spacing=sides)
+    key = Drawing(box(), spacing=Spacing(left=30, right=50))
+    spaced = space(copy=copy, key=key)["copy"]
+    assert (spaced.shift, spaced.width) == (50, 50 + 200 + 26)
+
+
+def test_sides_that_copy_each_other_are_refused() -> None:
+    first = Drawing(box(), spacing=Spacing(left=SideOf("second", "left")))
+    second = Drawing(box(), spacing=Spacing(left=SideOf("first", "left")))
+    with pytest.raises(ValueError, match="first -> second -> first"):
+        space(first=first, second=second)
+
+
 def test_a_tail_below_the_band_does_not_change_a_letters_sides() -> None:
     rule = SpacingRule(stem_bearing=80, depth=60, least_bearing=0, band=500)
     stem, tail = bar(0, 0, 100, 500), bar(0, -200, 40, 0)
@@ -87,7 +131,7 @@ def test_a_fit_finds_the_numbers_a_shape_was_drawn_with() -> None:
     def bowl(side: float = 60, right: float = 460) -> list[Contour]:
         return ring(40, 0, right, 500, side, 70)
 
-    found = fit(bowl, outline(bowl(side=110, right=520)))
+    found = fit(bowl, bowl(side=110, right=520))
     assert found.numbers == pytest.approx({"side": 110, "right": 520}, abs=0.5)
     assert found.score.mean < 0.1
 
@@ -109,7 +153,7 @@ def test_a_monospaced_font_keeps_one_width_and_says_so(
 
 def test_an_arrow_joins_two_characters_and_keeps_both_cells(mono_path: Path) -> None:
     names = [glyph.name for glyph in Shaper(mono_path).shape("->", {})]
-    assert names == ["hyphen.start", "greater.arrow"]
+    assert names == ["hyphen_start.seq", "greater_hyphen_end.seq"]
 
 
 def test_bends_do_not_touch_a_font_without_them(mono: Typeface, tmp_path: Path) -> None:

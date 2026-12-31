@@ -13,6 +13,10 @@ type Point = tuple[float, float]
 
 EAST, NORTH, WEST, SOUTH = 0, 90, 180, 270
 
+type Tension = float | tuple[float, float]
+"""How far a curve's handles reach towards its corner. A pair sets the handle at
+the start of the curve and the one at its end apart."""
+
 TENSION = 0.59
 CURVE_STEPS = 16
 
@@ -138,9 +142,9 @@ class Node:
     edge: Edge = Edge.CENTRE
     cut: float | None = None
     straight: bool = False
-    tension: float = TENSION
+    tension: Tension = TENSION
     splay: float = 0
-    other_tension: float | None = None
+    other_tension: Tension | None = None
 
     @property
     def headings(self) -> tuple[float, float]:
@@ -151,31 +155,61 @@ class Node:
         )
 
     @property
-    def tensions(self) -> tuple[float, float]:
+    def tensions(self) -> tuple[Tension, Tension]:
         """The tension of the left and of the right edge."""
         other = self.tension if self.other_tension is None else self.other_tension
         return (other, self.tension) if self.edge is Edge.RIGHT else (self.tension, other)
+
+    @property
+    def edges(self) -> tuple[Point, Point]:
+        """Where the left and the right edge pass."""
+        normal_x, normal_y = _direction(self.heading + 90)
+        cut_x, cut_y = _direction(self.heading + 90 if self.cut is None else self.cut)
+
+        reach = self.thickness / (cut_x * normal_x + cut_y * normal_y)
+        to_left = (1 - self.edge.value) / 2 * reach
+        to_right = (1 + self.edge.value) / 2 * reach
+        return (
+            (self.x + cut_x * to_left, self.y + cut_y * to_left),
+            (self.x - cut_x * to_right, self.y - cut_y * to_right),
+        )
+
+
+@dataclass(frozen=True)
+class Joint:
+    """Where a stroke leaves or meets another one, given by its two edges.
+
+    The edges of a join touch the other stroke at different heights and headings,
+    so a centre and a thickness cannot place both. `left` and `right` are seen
+    looking along the stroke.
+    """
+
+    left: Point
+    right: Point
+    left_heading: float
+    right_heading: float
+    straight: bool = False
+    left_tension: Tension = TENSION
+    right_tension: Tension = TENSION
+
+    @property
+    def edges(self) -> tuple[Point, Point]:
+        return self.left, self.right
+
+    @property
+    def headings(self) -> tuple[float, float]:
+        return self.left_heading, self.right_heading
+
+    @property
+    def tensions(self) -> tuple[Tension, Tension]:
+        return self.left_tension, self.right_tension
 
 
 def _direction(degrees: float) -> Point:
     return math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
 
 
-def _edge_points(node: Node) -> tuple[Point, Point]:
-    """The left and the right edge of the stroke at a node."""
-    normal_x, normal_y = _direction(node.heading + 90)
-    cut_x, cut_y = _direction(node.heading + 90 if node.cut is None else node.cut)
-
-    reach = node.thickness / (cut_x * normal_x + cut_y * normal_y)
-    to_left = (1 - node.edge.value) / 2 * reach
-    to_right = (1 + node.edge.value) / 2 * reach
-
-    left = (node.x + cut_x * to_left, node.y + cut_y * to_left)
-    right = (node.x - cut_x * to_right, node.y - cut_y * to_right)
-    return left, right
-
-
-def _curve(start: Point, end: Point, leaving: float, arriving: float, tension: float) -> Segment:
+def _curve(start: Point, end: Point, leaving: float, arriving: float, tension: Tension) -> Segment:
     """Curve towards the corner where the two headings cross.
 
     A heavy stroke can push the corner behind an inner edge. That handle then
@@ -189,8 +223,9 @@ def _curve(start: Point, end: Point, leaving: float, arriving: float, tension: f
     if abs(turn) < 1e-6:
         raise ValueError(f"nodes at {start} and {end} share a heading; use straight=True")
 
-    out_length = max(0.0, (chord_x * in_y - chord_y * in_x) / turn) * tension
-    in_length = max(0.0, (out_x * chord_y - out_y * chord_x) / turn) * tension
+    out_tension, in_tension = tension if isinstance(tension, tuple) else (tension, tension)
+    out_length = max(0.0, (chord_x * in_y - chord_y * in_x) / turn) * out_tension
+    in_length = max(0.0, (out_x * chord_y - out_y * chord_x) / turn) * in_tension
     return Segment(
         end,
         (
@@ -200,8 +235,8 @@ def _curve(start: Point, end: Point, leaving: float, arriving: float, tension: f
     )
 
 
-def stroke(*nodes: Node) -> Contour:
-    edges = [_edge_points(node) for node in nodes]
+def stroke(*nodes: Node | Joint) -> Contour:
+    edges = [node.edges for node in nodes]
 
     def along(side: int) -> Contour:
         segments = [

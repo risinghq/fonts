@@ -10,7 +10,7 @@ from fonts.compare import compare
 from fonts.compiler import write_font
 from fonts.lab import write_lab
 from fonts.proof import build_proof
-from fonts.recreate.sides import CASES, score_spacing
+from fonts.recreate.sides import CASES, beyond, distances, score_spacing
 from fonts.recreate.study import STUDIES, Study
 from fonts.recreate.study import run as run_study
 from fonts.render import render_lines
@@ -69,10 +69,10 @@ def lab(arguments: argparse.Namespace) -> int:
 
 def recreate(arguments: argparse.Namespace) -> int:
     results = run_study(STUDIES[arguments.study], arguments.reference, arguments.out / "study")
-    print("glyph  weight   mean  worst  advance")
+    print(f"{'glyph':22}  weight   mean  worst  advance")
     for result in results:
         print(
-            f"{result.glyph:5} {result.weight:7g} {result.score.mean:6.2f}"
+            f"{result.glyph:22} {result.weight:7g} {result.score.mean:6.2f}"
             f" {result.score.worst:6.1f} {result.advance_error:+8.1f}"
         )
     if STUDIES[arguments.study].spaced_by_shape:
@@ -80,15 +80,21 @@ def recreate(arguments: argparse.Namespace) -> int:
     return 0
 
 
+SIDE_ALLOWED = 10
+"""How far a side may land from the original, in units, before the table names its letter."""
+
+
 def print_spacing(study: Study, reference: Path) -> None:
-    print("\nletters    weight   mean  median  set by hand")
+    print(f"\nletters    weight  spaced by   mean  median  more than {SIDE_ALLOWED} off")
     for case in CASES:
         for weight in (study.lightest, study.heaviest):
             found = score_spacing(reference, case, {"wght": weight})
-            print(
-                f"{case:9} {weight:7g} {mean(found.distances):6.1f}"
-                f" {median(found.distances):7.1f}  {' '.join(found.worst(5))}"
-            )
+            for method, misses in (("rule", found.by_rule), ("families", found.by_family)):
+                missed = distances(misses)
+                print(
+                    f"{case:9} {weight:7g}  {method:9} {mean(missed):6.1f}"
+                    f" {median(missed):7.1f}  {' '.join(beyond(misses, SIDE_ALLOWED))}"
+                )
 
 
 def parse_change(word: str) -> tuple[str, float]:

@@ -12,7 +12,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from fonts.geometry import Contour
-from fonts.recreate.outline import Outline, outline
+from fonts.recreate.outline import PIECES_PER_SEGMENT, Outline, outline
 
 type Sketch = Callable[..., list[Contour]]
 """Draws a glyph from named numbers. The defaults are the first guess."""
@@ -58,17 +58,19 @@ def score(drawn: Outline, target: Outline) -> Score:
     return Score(float(np.average(distances, weights=lengths)), float(distances[seen].max()))
 
 
-def fit(sketch: Sketch, target: Outline, start: Numbers | None = None) -> Fit:
+def fit(sketch: Sketch, wanted: list[Contour], start: Numbers | None = None) -> Fit:
+    target = outline(wanted, PIECES_PER_SEGMENT)
     guess = {**first_guess(sketch), **(start or {})}
     names = list(guess)
     first = np.array([guess[name] for name in names], dtype=float)
     scale = np.maximum(np.abs(first), 0.2)
 
-    def draw(values: np.ndarray) -> Outline:
-        return outline(sketch(**dict(zip(names, values * scale, strict=True))))
+    def draw(values: np.ndarray) -> list[Contour]:
+        return sketch(**dict(zip(names, map(float, values * scale), strict=True)))
 
     def misses(values: np.ndarray) -> np.ndarray:
-        drawn = draw(values)
+        # The solver compares runs miss by miss, so the number of pieces must not change.
+        drawn = outline(draw(values), PIECES_PER_SEGMENT)
         return np.concatenate(
             [
                 drawn.distances(target.middles) * np.sqrt(target.lengths),
@@ -80,4 +82,4 @@ def fit(sketch: Sketch, target: Outline, start: Numbers | None = None) -> Fit:
         misses, first / scale, diff_step=1e-3, loss="soft_l1", f_scale=30, max_nfev=80
     )
     numbers = dict(zip(names, map(float, found.x * scale), strict=True))
-    return Fit(numbers, score(draw(found.x), target))
+    return Fit(numbers, score(outline(draw(found.x)), outline(wanted)))

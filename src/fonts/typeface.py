@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from fonts.geometry import Contour, Point
 
@@ -21,19 +22,29 @@ class Component:
 
 
 @dataclass(frozen=True)
+class SideOf:
+    """The side bearing of another glyph, so a family of letters follows its key letter."""
+
+    glyph: str
+    side: Literal["left", "right"]
+    plus: float = 0
+
+
+@dataclass(frozen=True)
 class Spacing:
     """How a glyph gets its side bearings.
 
     The shape sets them by default. `width` centres the shape in a fixed advance.
     `like` takes the advance and the position of a component's glyph. `left` and
     `right` set a side by hand where the measured one is wrong; a negative side
-    lets a glyph reach over its neighbour, as a code ligature does.
+    lets a glyph reach over its neighbour, as a code ligature does. A side can
+    also copy one of another glyph with `SideOf`.
     """
 
     width: float | None = None
     like: str | None = None
-    left: float | None = None
-    right: float | None = None
+    left: float | SideOf | None = None
+    right: float | SideOf | None = None
 
 
 @dataclass(frozen=True)

@@ -26,8 +26,9 @@ lacks, blue is ink it adds.
 Advances come from the target, so that score says nothing about our spacing
 rule. A second table does, for Inter: it spaces the font's own letters with our
 rule and prints how far each side lands from the original. Each case and weight
-gets the rule that fits it best. The letters it names need their sides set by
-hand.
+gets the rule that fits it best. The `families` rows set `n`, `o`, `v`, `H`, `O`
+and `A` by hand and let related letters copy them, as Inter's sources do. The
+letters named at the end need their own sides set by hand.
 
 ## What it found
 
@@ -40,10 +41,16 @@ hand.
 | A monospaced font did not say it was one                | The compiler sets it from the widths |
 | A stroke's end was as thick as its crown                 | Its own thickness in each sketch     |
 | Tails and ascenders loosened a letter's sides            | `SpacingRule.band` and `share`       |
-| The rule misses diagonals, `j`, `t` and `z` by 15 or more | Open: set those sides by hand        |
-| Inter's Black `a`, `R`, `s` miss by 11 to 20 units in one spot | Open                            |
-| Lilex's `g` and `r` miss by 12 to 21 units in one spot    | Open                                 |
+| Both edges of a join had to touch the stem side by side   | `Joint` places each edge             |
+| One tension bent both ends of a curve alike               | A pair of tensions                   |
+| Long edges were cut coarsely, so crossings scored badly   | The score cuts pieces of 6 units     |
+| The rule misses diagonals by 15 or more                   | `SideOf` copies a key letter's side  |
+| The rule misses `j`, `t`, `z`, `f`, `k`, `s`, `E`, `F`, `R`, `Z` | Open: set those sides by hand |
+
+Every glyph is now within 10 units at its worst spot, except the notch of
+Lilex's Bold `r`, at 10.1.
 
 A fit only finds the nearest answer. `n` missed its join by 30 units until the
 sketch started from a thin, splayed joint. When one spot stays wrong, change the
-starting numbers before you add a number.
+starting numbers before you add a number. If it still stays wrong, print the
+target's points there: they show which edge the sketch cannot place.
