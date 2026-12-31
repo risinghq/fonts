@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import uharfbuzz as hb
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
+
+from fonts.typeface import Location
 
 
 @dataclass(frozen=True)
@@ -22,9 +25,9 @@ class Shaper:
     def __init__(self, path: Path) -> None:
         self._face = hb.Face(hb.Blob.from_file_path(str(path)))
 
-    def shape(self, text: str, weight: int) -> list[ShapedGlyph]:
+    def shape(self, text: str, location: Location) -> list[ShapedGlyph]:
         font = hb.Font(self._face)
-        font.set_variations({"wght": weight})
+        font.set_variations(dict(location))
         buffer = hb.Buffer()
         buffer.add_str(text)
         buffer.guess_segment_properties()
@@ -40,17 +43,20 @@ class Shaper:
         ]
 
 
-def render_lines(path: Path, lines: list[tuple[str, int, int]], width: int = 1600) -> Image.Image:
-    """A sheet of lines, each a text with its size in pixels and its weight."""
+def render_lines(
+    path: Path, lines: list[tuple[str, int, Location]], width: int = 1600
+) -> Image.Image:
+    """A sheet of lines, each a text with its size in pixels and its place on the axes."""
+    axes = [(axis.axisTag, axis.defaultValue) for axis in TTFont(path)["fvar"].axes]
     margin = 40
     height = 2 * margin + sum(round(size * 1.3) for _, size, _ in lines)
     sheet = Image.new("L", (width, height), 255)
     draw = ImageDraw.Draw(sheet)
 
     y = margin
-    for text, size, weight in lines:
+    for text, size, location in lines:
         font = ImageFont.truetype(str(path), size)
-        font.set_variation_by_axes([weight])
+        font.set_variation_by_axes([location.get(tag, default) for tag, default in axes])
         draw.text((margin, y), text, font=font, fill=0)
         y += round(size * 1.3)
     return sheet

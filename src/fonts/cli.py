@@ -7,13 +7,16 @@ from pathlib import Path
 from fonts.checks import run_checks
 from fonts.compare import compare
 from fonts.compiler import write_font
+from fonts.lab import write_lab
 from fonts.proof import build_proof
 from fonts.render import render_lines
-from fonts.rising_sans import rising_sans
+from fonts.rising_sans import DISPLAY_SIZE, TEXT_SIZE, rising_sans, rising_sans_lab
+from fonts.rising_sans.recipe import CONTROLS
+from fonts.typeface import Location
 
 
 def build(arguments: argparse.Namespace) -> int:
-    path = write_font(rising_sans(), arguments.out)
+    path = write_font(rising_sans(dict(arguments.change)), arguments.out)
     print(f"{path}\n{path.with_suffix('.woff2')}")
     return 0
 
@@ -32,7 +35,7 @@ def proof(arguments: argparse.Namespace) -> int:
     typeface = rising_sans()
     path = write_font(typeface, arguments.out)
     since: Path | None = arguments.since
-    changes = None if since is None else compare(since, path, typeface.default_weight)
+    changes = None if since is None else compare(since, path, typeface.default_location)
 
     page = arguments.out / "proof.html"
     page.write_text(build_proof(typeface, path, changes, since.name if since else ""))
@@ -42,8 +45,11 @@ def proof(arguments: argparse.Namespace) -> int:
 
 def show(arguments: argparse.Namespace) -> int:
     path = write_font(rising_sans(), arguments.out)
-    lines = [
-        (text, arguments.size, weight) for text in arguments.text for weight in arguments.weight
+    optical_size = min(max(arguments.size, TEXT_SIZE), DISPLAY_SIZE)
+    lines: list[tuple[str, int, Location]] = [
+        (text, arguments.size, {"wght": weight, "opsz": optical_size})
+        for text in arguments.text
+        for weight in arguments.weight
     ]
     image = arguments.out / "show.png"
     render_lines(path, lines).save(image)
@@ -51,14 +57,33 @@ def show(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def lab(arguments: argparse.Namespace) -> int:
+    files = write_lab(rising_sans(), rising_sans_lab(), CONTROLS, arguments.out, arguments.site)
+    print("\n".join(map(str, files)))
+    return 0
+
+
+def parse_change(word: str) -> tuple[str, float]:
+    name, _, amount = word.partition("=")
+    return name, float(amount)
+
+
 def parse_arguments(words: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="fonts", description="Build and proof Rising Sans.")
     parser.add_argument("--out", type=Path, default=Path("build"), help="output directory")
     commands = parser.add_subparsers(required=True)
 
-    commands.add_parser("build", help="write the UFO masters, TTF and WOFF2").set_defaults(
-        run=build
+    build_command = commands.add_parser("build", help="write the UFO masters, TTF and WOFF2")
+    build_command.add_argument(
+        "--change",
+        type=parse_change,
+        nargs="+",
+        default=[],
+        metavar="NAME=AMOUNT",
+        help="add to values of the recipe, such as x_height=+12",
     )
+    build_command.set_defaults(run=build)
+
     commands.add_parser("check", help="build, then check the font").set_defaults(run=check)
 
     proof_command = commands.add_parser("proof", help="write a proof page")
@@ -70,6 +95,10 @@ def parse_arguments(words: list[str]) -> argparse.Namespace:
     show_command.add_argument("--weight", type=int, nargs="+", default=[300, 400, 800])
     show_command.add_argument("--size", type=int, default=160)
     show_command.set_defaults(run=show)
+
+    lab_command = commands.add_parser("lab", help="write the files fonts.rising.sh serves")
+    lab_command.add_argument("site", type=Path, help="the site's folder for fonts")
+    lab_command.set_defaults(run=lab)
     return parser.parse_args(words)
 
 

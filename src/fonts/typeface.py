@@ -58,9 +58,25 @@ class SpacingRule:
 
 
 @dataclass(frozen=True)
+class Axis:
+    """A way the typeface varies, under the tag CSS uses for it."""
+
+    tag: str
+    name: str
+    lowest: float
+    default: float
+    highest: float
+
+
+type Location = Mapping[str, float]
+"""A value for each axis, by tag. An axis left out is at its default."""
+
+
+@dataclass(frozen=True)
 class Master:
     name: str
-    weight: int
+    location: Location
+    metrics: VerticalMetrics
     spacing: SpacingRule
     glyphs: Mapping[str, Drawing]
 
@@ -80,15 +96,18 @@ class Typeface:
     family: str
     version: str
     units_per_em: int
-    metrics: VerticalMetrics
+    axes: Sequence[Axis]
     masters: Sequence[Master]
-    default_weight: int
-    instances: Mapping[str, int]
+    instances: Mapping[str, Location]
     characters: Mapping[int, str]
     kerning: KerningGroups
     features: str
     sample: str
 
     @property
-    def default_master(self) -> Master:
-        return next(master for master in self.masters if master.weight == self.default_weight)
+    def default_location(self) -> Location:
+        return {axis.tag: axis.default for axis in self.axes}
+
+    def full_location(self, location: Location) -> dict[str, float]:
+        """The location with a value for every axis."""
+        return {**self.default_location, **location}

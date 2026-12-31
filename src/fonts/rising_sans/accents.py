@@ -16,10 +16,13 @@ from fonts.geometry import (
     ring,
     stroke,
 )
-from fonts.rising_sans.style import X_HEIGHT, Style, glyph, outer_clockwise
+from fonts.rising_sans.style import Style, glyph, outer_clockwise
 from fonts.typeface import Component, Drawing, Spacing
 
-FLOOR = X_HEIGHT + 74
+LETTER_TOP = 520
+"""Where a mark takes the top of its letter to be. Its anchor moves it from there."""
+
+FLOOR = LETTER_TOP + 74
 """The lowest point of a mark drawn above a lowercase letter."""
 
 CAPITAL_CLOSENESS = 16
@@ -27,7 +30,7 @@ CAPITAL_CLOSENESS = 16
 
 
 def above(contours: list[Contour]) -> Drawing:
-    return Drawing(contours, anchors={"_top": (0, X_HEIGHT)}, spacing=Spacing(width=0))
+    return Drawing(contours, anchors={"_top": (0, LETTER_TOP)}, spacing=Spacing(width=0))
 
 
 def acute(style: Style) -> Contour:
@@ -80,10 +83,10 @@ def draw_caron(style: Style) -> Drawing:
 
 @glyph("tildecomb", "\u0303")
 def draw_tilde(style: Style) -> Drawing:
-    reach = style.at(136, 166)
+    reach = style.at(136, 190)
     middle = FLOOR + style.at(58, 66)
-    swing = style.at(26, 24)
-    thickness = style.hair * 0.94
+    swing = style.at(26, 30)
+    thickness = style.hair * style.at(0.94, 0.72)
 
     def through(x: float, y: float, heading: float, cut: float | None = None) -> Node:
         return Node(x, y, heading, thickness, Edge.CENTRE, cut=cut)

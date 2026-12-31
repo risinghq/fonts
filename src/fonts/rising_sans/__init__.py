@@ -1,6 +1,11 @@
 """Rising Sans, the RisingHQ typeface."""
 
+from collections.abc import Mapping
+from dataclasses import replace
+
+from fonts.geometry import Point
 from fonts.rising_sans import accents, capitals, figures, lowercase, symbols
+from fonts.rising_sans.recipe import CONTROLS, DISPLAY, TEXT, Recipe
 from fonts.rising_sans.style import (
     ASCENDER,
     BLACK,
@@ -10,10 +15,20 @@ from fonts.rising_sans.style import (
     GLYPHS,
     LIGHT,
     REGULAR,
-    X_HEIGHT,
     Style,
 )
-from fonts.typeface import KerningGroups, Master, SpacingRule, Typeface, VerticalMetrics
+from fonts.typeface import (
+    Axis,
+    Drawing,
+    KerningGroups,
+    Location,
+    Master,
+    SpacingRule,
+    Typeface,
+    VerticalMetrics,
+)
+
+VERSION = "0.2"
 
 DRAWN_IN = (lowercase, capitals, figures, accents, symbols)
 
@@ -63,36 +78,100 @@ feature sups {
 """
 
 
-def _master(name: str, weight: int) -> Master:
-    style = Style(weight)
-    return Master(
-        name=name,
-        weight=weight,
-        spacing=SpacingRule(
-            stem_bearing=style.at(80, 52), depth=style.at(76, 62), least_bearing=style.at(16, 8)
-        ),
-        glyphs={glyph_name: draw(style) for glyph_name, draw in GLYPHS.items()},
+def _finish(drawing: Drawing, recipe: Recipe) -> Drawing:
+    """Square and widen a drawing. Both act on any outline, so no glyph handles them."""
+    wider = recipe.width / 100
+    squarer = recipe.squareness / DISPLAY.squareness
+
+    def widen(point: Point) -> Point:
+        return point[0] * wider, point[1]
+
+    spacing = drawing.spacing
+    if spacing.width and drawing.contours:
+        spacing = replace(spacing, width=spacing.width * wider + 2 * recipe.spacing)
+    return replace(
+        drawing,
+        contours=[contour.tightened(squarer).map(widen) for contour in drawing.contours],
+        components=[replace(part, x=part.x * wider) for part in drawing.components],
+        anchors={name: widen(point) for name, point in drawing.anchors.items()},
+        spacing=spacing,
     )
 
 
-def rising_sans() -> Typeface:
+def _master(name: str, location: Location, recipe: Recipe) -> Master:
+    style = Style(location["wght"], recipe)
+    return Master(
+        name=name,
+        location=location,
+        metrics=VerticalMetrics(recipe.x_height, CAP_HEIGHT, ASCENDER, DESCENDER),
+        spacing=SpacingRule(
+            stem_bearing=style.at(80, 52) + recipe.spacing,
+            depth=style.at(76, 62),
+            least_bearing=max(0, style.at(16, 8) + recipe.spacing),
+        ),
+        glyphs={glyph_name: _finish(draw(style), recipe) for glyph_name, draw in GLYPHS.items()},
+    )
+
+
+WEIGHTS = {"Light": LIGHT, "Regular": REGULAR, "ExtraBold": BLACK}
+TEXT_SIZE, DISPLAY_SIZE = 16, 40
+
+
+CUSTOM_FAMILY = "Rising Sans Custom"
+"""The lab font has this name too, since the site turns that font into the custom one."""
+
+
+def rising_sans(changes: Mapping[str, float] | None = None) -> Typeface:
+    """Rising Sans, or a custom cut when `changes` adds to values of its recipe."""
+    changes = changes or {}
+    text, display = TEXT.changed(changes), DISPLAY.changed(changes)
     return Typeface(
-        family="Rising Sans",
-        version="0.1",
+        family=CUSTOM_FAMILY if changes else "Rising Sans",
+        version=VERSION,
         units_per_em=1000,
-        metrics=VerticalMetrics(X_HEIGHT, CAP_HEIGHT, ASCENDER, DESCENDER),
-        masters=[_master("Light", LIGHT), _master("Regular", REGULAR), _master("ExtraBold", BLACK)],
-        default_weight=REGULAR,
+        axes=[
+            Axis("wght", "Weight", LIGHT, REGULAR, BLACK),
+            Axis("opsz", "Optical size", TEXT_SIZE, TEXT_SIZE, DISPLAY_SIZE),
+        ],
+        masters=[
+            _master(f"{cut}{name}", {"wght": weight, "opsz": size}, recipe)
+            for cut, size, recipe in (("", TEXT_SIZE, text), ("Display ", DISPLAY_SIZE, display))
+            for name, weight in WEIGHTS.items()
+        ],
         instances={
-            "Light": 300,
-            "Regular": 400,
-            "Medium": 500,
-            "SemiBold": 600,
-            "Bold": 700,
-            "ExtraBold": 800,
+            "Light": {"wght": 300},
+            "Regular": {"wght": 400},
+            "Medium": {"wght": 500},
+            "SemiBold": {"wght": 600},
+            "Bold": {"wght": 700},
+            "ExtraBold": {"wght": 800},
         },
         characters=CHARACTERS,
         kerning=KERNING,
         features=FEATURES,
         sample="El pingüino voló a Ñuñoa: ¿qué más?",
+    )
+
+
+def rising_sans_lab() -> Typeface:
+    """Rising Sans with an axis for each control, so a browser can turn them live."""
+    typeface = rising_sans()
+    turned = [
+        _master(
+            f"{control.tag}{amount:+} {name}",
+            {"wght": weight, control.tag: amount},
+            TEXT.changed({control.field: amount}),
+        )
+        for control in CONTROLS
+        for amount in (control.lowest, control.highest)
+        for name, weight in WEIGHTS.items()
+    ]
+    return replace(
+        typeface,
+        family=CUSTOM_FAMILY,
+        axes=[
+            *typeface.axes,
+            *(Axis(item.tag, item.label, item.lowest, 0, item.highest) for item in CONTROLS),
+        ],
+        masters=[*typeface.masters, *turned],
     )

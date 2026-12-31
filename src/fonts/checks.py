@@ -20,6 +20,11 @@ REQUIRED = [*LATIN_1, *TYPOGRAPHIC]
 HEIGHT_TOLERANCE = 14
 TINIEST_CONTOUR = 200
 
+SMALLEST_TEXT = 13
+LEAST_PIXELS = {"x-height": 7, "stem": 1, "gap between two stems": 2}
+"""What a screen needs to show at the smallest text size. A stroke or a gap that
+covers less than its pixels blurs into its neighbours."""
+
 type Check = Callable[[Typeface, Path], Iterator[str]]
 
 
@@ -38,13 +43,15 @@ def check_coverage(_: Typeface, path: Path) -> Iterator[str]:
             yield f"U+{codepoint:04X} {chr(codepoint)}: no glyph"
 
 
-def _instances(typeface: Typeface, path: Path) -> Iterator[tuple[int, TTFont]]:
-    for weight in typeface.instances.values():
-        yield weight, instantiateVariableFont(TTFont(path), {"wght": weight})
+def _places(typeface: Typeface) -> dict[str, dict[str, float]]:
+    """Every named instance and every master, so that no drawing goes unchecked."""
+    places = {**typeface.instances, **{master.name: master.location for master in typeface.masters}}
+    return {name: typeface.full_location(place) for name, place in places.items()}
 
 
 def check_outlines(typeface: Typeface, path: Path) -> Iterator[str]:
-    for weight, font in _instances(typeface, path):
+    for place, location in _places(typeface).items():
+        font = instantiateVariableFont(TTFont(path), location)
         glyphs = font.getGlyphSet()
         for name in font.getGlyphOrder():
             recording = DecomposingRecordingPen(glyphs)
@@ -54,7 +61,7 @@ def check_outlines(typeface: Typeface, path: Path) -> Iterator[str]:
                 for operator, points in contour:
                     getattr(area, operator)(*points)
                 if abs(area.value) < TINIEST_CONTOUR:
-                    yield f"{name} at {weight}: a contour encloses almost nothing"
+                    yield f"{name} at {place}: a contour encloses almost nothing"
 
 
 def _split_contours(value: list) -> Iterator[list]:
@@ -67,28 +74,28 @@ def _split_contours(value: list) -> Iterator[list]:
 
 
 def check_heights(typeface: Typeface, path: Path) -> Iterator[str]:
-    metrics = typeface.metrics
-    expected = {
-        "x": (0, metrics.x_height),
-        "o": (0, metrics.x_height),
-        "n": (0, metrics.x_height),
-        "H": (0, metrics.cap_height),
-        "O": (0, metrics.cap_height),
-        "l": (0, metrics.ascender),
-        "p": (metrics.descender, metrics.x_height),
-        "zero": (0, metrics.cap_height),
-    }
-    for weight, font in _instances(typeface, path):
-        glyphs = font.getGlyphSet()
+    for master in typeface.masters:
+        metrics = master.metrics
+        expected = {
+            "x": (0, metrics.x_height),
+            "o": (0, metrics.x_height),
+            "n": (0, metrics.x_height),
+            "H": (0, metrics.cap_height),
+            "O": (0, metrics.cap_height),
+            "l": (0, metrics.ascender),
+            "p": (metrics.descender, metrics.x_height),
+            "zero": (0, metrics.cap_height),
+        }
+        glyphs = TTFont(path).getGlyphSet(location=typeface.full_location(master.location))
         for name, heights in expected.items():
             pen = BoundsPen(glyphs)
             glyphs[name].draw(pen)
             if pen.bounds is None:
-                yield f"{name} at {weight}: empty"
+                yield f"{name} at {master.name}: empty"
                 continue
             for actual, wanted in zip((pen.bounds[1], pen.bounds[3]), heights, strict=True):
                 if abs(actual - wanted) > HEIGHT_TOLERANCE:
-                    yield f"{name} at {weight}: reaches {actual:.0f}, not {wanted:.0f}"
+                    yield f"{name} at {master.name}: reaches {actual:.0f}, not {wanted:.0f}"
 
 
 def check_line_room(_: Typeface, path: Path) -> Iterator[str]:
@@ -103,22 +110,45 @@ def check_line_room(_: Typeface, path: Path) -> Iterator[str]:
 
 def check_figures(typeface: Typeface, path: Path) -> Iterator[str]:
     shaper = Shaper(path)
-    for weight in typeface.instances.values():
-        advances = {digit: shaper.shape(digit, weight)[0].advance for digit in "0123456789"}
+    for place, location in _places(typeface).items():
+        advances = {digit: shaper.shape(digit, location)[0].advance for digit in "0123456789"}
         if len(set(advances.values())) > 1:
-            yield f"figures at {weight}: advances differ, {advances}"
+            yield f"figures at {place}: advances differ, {advances}"
 
 
 def check_marks(typeface: Typeface, path: Path) -> Iterator[str]:
     """A mark typed after a letter moves onto the letter."""
     shaper = Shaper(path)
-    for weight in typeface.instances.values():
+    for place, location in _places(typeface).items():
         for text in ("w\u0303", "S\u0308"):
-            if shaper.shape(text, weight)[-1].x_offset == 0:
-                yield f"{text!r} at {weight}: the mark is not placed on the letter"
+            if shaper.shape(text, location)[-1].x_offset == 0:
+                yield f"{text!r} at {place}: the mark is not placed on the letter"
+
+
+def check_legibility(typeface: Typeface, path: Path) -> Iterator[str]:
+    """The default drawing keeps its strokes and its white apart at the smallest text size."""
+    glyphs = TTFont(path).getGlyphSet()
+    pixel = typeface.units_per_em / SMALLEST_TEXT
+
+    def bounds(name: str) -> tuple[float, float, float, float]:
+        pen = BoundsPen(glyphs)
+        glyphs[name].draw(pen)
+        return pen.bounds or (0, 0, 0, 0)
+
+    stem, n = bounds("dotlessi"), bounds("n")
+    measured = {
+        "x-height": bounds("x")[3],
+        "stem": stem[2] - stem[0],
+        "gap between two stems": glyphs["n"].width - n[2] + n[0],
+    }
+    for name, least in LEAST_PIXELS.items():
+        pixels = measured[name] / pixel
+        if pixels < least:
+            yield f"{name}: {pixels:.2f} px at {SMALLEST_TEXT} px, under {least}"
 
 
 CHECKS: dict[str, Check] = {
+    "legibility": check_legibility,
     "sanitizer": check_sanitizer,
     "coverage": check_coverage,
     "outlines": check_outlines,

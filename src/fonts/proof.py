@@ -32,9 +32,10 @@ def _embedded_font(path: Path) -> str:
 
 def _weights(typeface: Typeface) -> str:
     rows = "".join(
-        f'<li style="font-weight:{weight}"><span class="label">{escape(name)} {weight}</span>'
+        f'<li style="font-weight:{place["wght"]:g}">'
+        f'<span class="label">{escape(name)} {place["wght"]:g}</span>'
         f"<p>{escape(typeface.sample)}</p></li>"
-        for name, weight in typeface.instances.items()
+        for name, place in typeface.instances.items()
     )
     return f'<section><h2>Weights</h2><ul class="weights">{rows}</ul></section>'
 
@@ -89,10 +90,10 @@ def build_proof(
     typeface: Typeface, path: Path, changes: list[GlyphChange] | None = None, since: str = ""
 ) -> str:
     name = escape(typeface.family)
-    lightest, heaviest = min(typeface.instances.values()), max(typeface.instances.values())
+    weight = next(axis for axis in typeface.axes if axis.tag == "wght")
     font_face = (
         f'@font-face{{font-family:"Proof";src:url({_embedded_font(path)}) format("woff2");'
-        f"font-weight:{lightest} {heaviest}}}"
+        f"font-weight:{weight.lowest} {weight.highest}}}"
     )
     sections = [
         _weights(typeface),
@@ -113,8 +114,8 @@ def build_proof(
 <header>
 <h1>{name}</h1>
 <p>Version {typeface.version}, still being drawn</p>
-<label>Weight <input type="range" min="{lightest}" max="{heaviest}"
-value="{typeface.default_weight}"
+<label>Weight <input type="range" min="{weight.lowest}" max="{weight.highest}"
+value="{weight.default}"
 oninput="document.querySelector('h1').style.fontWeight=this.value"></label>
 </header>
 <main>{"".join(sections)}</main>

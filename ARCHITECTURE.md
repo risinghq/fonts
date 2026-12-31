@@ -19,6 +19,7 @@ rising_sans/  ->  typeface.py  ->  spacing.py  ->  compiler.py  ->  build/*.ufo
 | `checks.py`    | Findings about a built font                            |
 | `compare.py`   | The glyphs that differ between two builds              |
 | `proof.py`     | The proof page                                         |
+| `lab.py`       | The files fonts.rising.sh serves                       |
 
 ## Rules
 
